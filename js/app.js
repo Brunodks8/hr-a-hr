@@ -1403,12 +1403,18 @@
      PRODUÇÕES POR MÁQUINA: um card por máquina, agrupado por linha
      ======================================================================= */
   const ORDEM_LINHAS = ['Algodão', 'Hastes', 'Intermediário'];
-  // enquanto a linha não é cadastrada na aba Taxas e linhas, sugere pelo nome
+  // linha padrão de cada máquina, na ordem em que os cards aparecem (ordem passada pela produção)
+  const MAPA_LINHAS = {
+    'Algodão': ['BOL50', 'BOL95', 'HID25', 'DIS300', 'DIS500', 'HID50', 'QDN', 'ABS', 'QUA1', 'QUA2'],
+    'Hastes': ['HAS13', 'HAS8', 'HAS1', 'HAS4', 'HAS7', 'HAS12', 'HAS14', 'HAS16', 'HAS15', 'HAS9', 'HAS6', 'HAS2', 'HAS10', 'HAS3', 'HAS5'],
+    'Intermediário': ['CAR5', 'CAR6', 'CAR8', 'CAR9', 'CAR7', 'JET'],
+  };
+  const POSICAO_MAQ = {};
+  Object.values(MAPA_LINHAS).forEach((lista) => lista.forEach((c, i) => { POSICAO_MAQ[c] = i; }));
+  // enquanto a linha não é cadastrada na aba Taxas e linhas, usa a linha padrão
   function linhaSugerida(m) {
     const c = codigoMaquina(m.nome);
-    if (/^(QUA|QDN)/.test(c)) return 'Algodão';
-    if (/^HAS/.test(c)) return 'Hastes';
-    return '';
+    return Object.keys(MAPA_LINHAS).find((l) => MAPA_LINHAS[l].includes(c)) || '';
   }
   const linhaDe = (m) => m.linha || linhaSugerida(m) || 'Sem linha';
 
@@ -1420,7 +1426,7 @@
   const fmtPct = (p) => (p === null ? '—' : p + '%');
   const metaPlanejada = (m, turno, dia) => Object.values(metasDoTurno(m, turno, dia)).reduce((a, b) => a + (Number(b) || 0), 0);
 
-  const pDia = $('#p-dia'), pPeriodo = $('#p-periodo'), pFiltro = $('#p-filtro');
+  const pDia = $('#p-dia'), pFiltro = $('#p-filtro');
   let regsSemana = [], semanaCarregada = '';
 
   async function renderProducoes(forcar) {
@@ -1453,16 +1459,7 @@
       prod: soma(regs, (r) => r.producao), meta: soma(regs, metaReg),
       plan: dias.reduce((a, d) => a + (m.turnos || []).reduce((b, t) => b + metaPlanejada(m, t, d), 0), 0),
     };
-    const fonteImp = pPeriodo.value === 'semana' ? regs : doDia;
-    const imp = new Map();
-    fonteImp.forEach((r) => {
-      const mots = r.motivos || [];
-      if (!mots.length) return;
-      const perda = Math.max(metaReg(r) - (Number(r.producao) || 0), 0) / mots.length;
-      mots.forEach((nome) => { const x = imp.get(nome) || { nome, horas: 0, perda: 0 }; x.horas++; x.perda += perda; imp.set(nome, x); });
-    });
-    const impactos = [...imp.values()].sort((a, b) => b.perda - a.perda || b.horas - a.horas);
-    return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: soma(doDia, metaReg) }, semana, impactos, temDados: regs.length > 0 };
+    return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: soma(doDia, metaReg) }, semana, temDados: regs.length > 0 };
   }
 
   function htmlCard(m, r) {
@@ -1475,11 +1472,6 @@
         <td class="num suave">${x.horas ? fmt(x.meta) : '—'}</td><td class="num"><span class="ef ${classeEfic(p)}">${fmtPct(p)}</span></td>
         <td class="num suave">${x.horas}/${x.total}</td></tr>`;
     }).join('');
-    const top = r.impactos.slice(0, 5);
-    const resto = r.impactos.length - top.length;
-    const impHtml = top.length ? `<ul class="imp-lista">${top.map((i) => `<li><span class="imp-nome">${esc(i.nome)}</span>
-        <span class="imp-num">${i.horas} h${i.perda >= 1 ? ` · −${fmt(Math.round(i.perda))}` : ''}</span></li>`).join('')}</ul>${resto > 0 ? `<p class="imp-mais">+${resto} outros</p>` : ''}`
-      : '<p class="imp-vazio">Sem impactos lançados</p>';
     return `<article class="card-maq ${r.temDados ? '' : 'vazio'}">
       <header><h3>${esc(m.nome)}</h3><span class="ef grande ${classeEfic(pDiaEf)}" title="Eficiência do dia">${fmtPct(pDiaEf)}</span></header>
       <table class="tab-turnos"><thead><tr><th></th><th>Produção</th><th>Meta</th><th>Efic.</th><th>Horas</th></tr></thead>
@@ -1491,7 +1483,6 @@
         <div class="barra" title="${avanco}% da meta planejada da semana"><i style="width:${avanco}%"></i></div>
         <div class="semana-info"><span>${r.semana.plan > 0 ? `${avanco}% de ${fmt(r.semana.plan)} planejados` : 'Sem meta planejada'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
       </div>
-      <div class="impactos"><h4>Impactos ${pPeriodo.value === 'semana' ? 'da semana' : 'do dia'}</h4>${impHtml}</div>
     </article>`;
   }
 
@@ -1499,7 +1490,8 @@
     const termo = semAcento(pFiltro.value.trim()).replace(/\s+/g, '');
     const maqs = dados.maquinas.filter((m) => m.ativa !== false || regsSemana.some((r) => r.maquinaId === m.id))
       .filter((m) => !termo || semAcento(m.nome).replace(/\s+/g, '').includes(termo))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+      .sort((a, b) => (POSICAO_MAQ[codigoMaquina(a.nome)] ?? 999) - (POSICAO_MAQ[codigoMaquina(b.nome)] ?? 999)
+        || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
     const grupos = new Map();
     maqs.forEach((m) => { const l = linhaDe(m); if (!grupos.has(l)) grupos.set(l, []); grupos.get(l).push(m); });
     const ordem = (l) => (l === 'Sem linha' ? 999 : ORDEM_LINHAS.includes(l) ? ORDEM_LINHAS.indexOf(l) : 100);
@@ -1515,7 +1507,6 @@
   }
 
   pDia.addEventListener('change', () => renderProducoes());
-  pPeriodo.addEventListener('change', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
   pFiltro.addEventListener('input', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
   $('#btn-atualizar-prod').addEventListener('click', () => renderProducoes(true));
 

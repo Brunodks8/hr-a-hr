@@ -82,5 +82,5 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 
 ## Produções por máquina (cards)
 
-- Um card por máquina, agrupado pela **linha** (aba Taxas e linhas). Sem linha cadastrada, o site sugere pelo nome: QUA/QDN = Algodão, HAS = Hastes; o resto fica em "Sem linha definida".
-- No card: produção e meta por turno do dia escolhido, eficiência (produção ÷ meta das horas já lançadas), entrega na semana (segunda a domingo) com o avanço sobre a meta planejada da semana, e os impactos do dia ou da semana (horas com o motivo e peças perdidas; quando a hora tem mais de um motivo, a perda é dividida entre eles).
+- Um card por máquina, agrupado pela **linha** (aba Taxas e linhas). Sem linha cadastrada, vale a linha padrão definida em `MAPA_LINHAS` no `js/app.js` (Algodão, Hastes, Intermediário), que também define a ordem dos cards.
+- No card: produção e meta por turno do dia escolhido, eficiência (produção ÷ meta das horas já lançadas) e entrega na semana (segunda a domingo) com o avanço sobre a meta planejada da semana. Os impactos vão para outra tela de consulta (a fazer).
