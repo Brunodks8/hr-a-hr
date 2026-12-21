@@ -15,7 +15,7 @@ Papéis: **admin** vê todas as abas; **operador** vê só o Quadro (RLS no banc
 Feito para tablet (paisagem e retrato, toque), e também funciona no computador e no celular.
 
 ## Arquivos
-- `index.html`: as 4 telas (Quadro, Ajuste metas e máquinas, Inserir motivos, Produções por máquina)
+- `index.html`: as telas (Quadro, Ajuste metas e máquinas, Taxas e linhas, Inserir motivos, Produções por máquina)
 - `css/style.css`: visual com a paleta Viveo (turquesa #6EE1DC, turquesa escuro #0F4B55; rosa claro, rosa e creme só em destaques)
 - `js/app.js`: regras do quadro, cadastros, importação de motivos e o envio sem duplicar
 - `js/vendor/xlsx.full.min.js`: leitor de Excel (SheetJS 0.18.5, licença Apache 2.0), fica junto para funcionar sem internet
@@ -79,3 +79,8 @@ CREATE TABLE producao_hora_motivo (
 );
 ```
 O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maquina_id, hora) DO UPDATE` (PostgreSQL). A restrição `UNIQUE` garante que nem um envio duplo por clique repetido cria linha duplicada.
+
+## Produções por máquina (cards)
+
+- Um card por máquina, agrupado pela **linha** (aba Taxas e linhas). Sem linha cadastrada, o site sugere pelo nome: QUA/QDN = Algodão, HAS = Hastes; o resto fica em "Sem linha definida".
+- No card: produção e meta por turno do dia escolhido, eficiência (produção ÷ meta das horas já lançadas), entrega na semana (segunda a domingo) com o avanço sobre a meta planejada da semana, e os impactos do dia ou da semana (horas com o motivo e peças perdidas; quando a hora tem mais de um motivo, a perda é dividida entre eles).

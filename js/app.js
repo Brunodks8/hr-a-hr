@@ -119,12 +119,13 @@
 
   const deMaquina = (r) => ({
     id: r.id, nome: r.nome, metaPadrao: Number(r.meta_padrao) || 0, turnos: r.turnos || [], inicio: r.inicio || {},
-    horarios: r.horarios || {}, metas: r.metas || {}, ativa: r.ativa !== false,
+    horarios: r.horarios || {}, metas: r.metas || {}, ativa: r.ativa !== false, linha: r.linha || '',
     ...(r.taxa === null || r.taxa === undefined ? {} : { taxa: Number(r.taxa) }),
   });
   const paraMaquina = (m) => ({
     id: m.id, nome: m.nome, meta_padrao: Number(m.metaPadrao) || 0, turnos: m.turnos || [], inicio: m.inicio || {},
     horarios: m.horarios || {}, metas: m.metas || {}, taxa: Number(m.taxa) > 0 ? Number(m.taxa) : null, ativa: m.ativa !== false,
+    linha: String(m.linha || '').trim() || null,
   });
   const paraMotivo = (m) => ({ id: m.id, nome: m.nome, ativo: m.ativo !== false });
   const deRegistro = (r) => ({
@@ -235,6 +236,10 @@
         volta.forEach((x) => { const g = deRegistro(x); mem.banco[chaveRegistro(g.dia, g.turno, g.maquinaId, g.hora)] = g; });
       }
       return r;
+    },
+
+    async periodo(de, ate) {
+      return (await this.tudo('producao_hora', (q) => q.gte('dia', de).lte('dia', ate).order('id'))).map(deRegistro);
     },
 
     async recentes(limite = 500) {
@@ -407,7 +412,7 @@
     if (atual === 'quadro') prepararQuadro();
     if (atual === 'maquinas') { edicaoMaq = null; renderMaquinas(); }
     if (atual === 'motivos') renderMotivos();
-    if (atual === 'producoes') renderBanco();
+    if (atual === 'producoes') renderProducoes(true);
     if (atual === 'taxas') renderTaxas();
   }
 
@@ -1346,16 +1351,31 @@
     const lista = termo ? todas.filter((m) => semAcento(m.nome).replace(/\s+/g, '').includes(termo)) : todas;
     const comTaxa = todas.filter((m) => taxaDe(m)).length;
     $('#qtd-taxas').textContent = `${todas.length} máquinas, ${comTaxa} com taxa` + (termo ? ` · ${lista.length} encontradas` : '');
+    const nomesLinhas = [...new Set(['Algodão', 'Hastes', 'Intermediário', ...todas.map((m) => m.linha).filter(Boolean)])];
+    $('#lista-linhas').innerHTML = nomesLinhas.map((l) => `<option value="${esc(l)}">`).join('');
     $('#tabela-taxas').innerHTML = lista.length ? lista.map((m) => `
       <tr data-id="${m.id}">
         <td class="taxa-maq">${esc(m.nome)}${m.ativa ? '' : ' <small>(inativa)</small>'}</td>
+        <td><input type="text" class="in-linha" list="lista-linhas" value="${esc(m.linha || '')}" placeholder="${esc(linhaSugerida(m) || 'ex: Hastes')}" aria-label="Linha da ${esc(m.nome)}"></td>
         <td><input type="text" inputmode="decimal" class="in-taxa" value="${taxaDe(m) ? fmtTaxa(m.taxa) : ''}" placeholder="ex: 13,4" aria-label="Taxa da ${esc(m.nome)}"></td>
         <td class="taxa-hora">${taxaDe(m) ? fmt(Math.round(m.taxa * 60)) : '—'}</td>
-      </tr>`).join('') : `<tr><td colspan="3" class="vazio-taxa">${todas.length ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada. Cadastre em "Ajuste metas e máquinas".'}</td></tr>`;
+      </tr>`).join('') : `<tr><td colspan="4" class="vazio-taxa">${todas.length ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada. Cadastre em "Ajuste metas e máquinas".'}</td></tr>`;
   }
 
   $('#filtro-taxa').addEventListener('input', (e) => { filtroTaxa = e.target.value; renderTaxas(); });
   $('#tabela-taxas').addEventListener('change', (e) => {
+    const inLinha = e.target.closest('.in-linha');
+    if (inLinha) {
+      const lista = dados.maquinas;
+      const m = lista.find((x) => x.id === inLinha.closest('tr').dataset.id);
+      const v = limparNome(inLinha.value);
+      if ((m.linha || '') === v) return;
+      if (v) m.linha = v; else delete m.linha;
+      dados.maquinas = lista;
+      inLinha.value = v;
+      toast(v ? `${m.nome} na linha ${v}` : `Linha da ${m.nome} removida`);
+      return;
+    }
     const inp = e.target.closest('.in-taxa');
     if (!inp) return;
     const tr = inp.closest('tr');
@@ -1372,22 +1392,140 @@
     toast(taxaDe(m) ? `Taxa da ${m.nome} salva` : `Taxa da ${m.nome} removida`);
   });
   $('#tabela-taxas').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || !e.target.classList.contains('in-taxa')) return;
+    if (e.key !== 'Enter' || !e.target.matches('.in-taxa, .in-linha')) return;
     e.preventDefault();
-    const ins = $$('#tabela-taxas .in-taxa');
+    const ins = $$('#tabela-taxas .' + e.target.className.split(' ')[0]);
     const prox = ins[ins.indexOf(e.target) + 1];
     if (prox) prox.focus(); else e.target.blur();
   });
 
   /* =======================================================================
-     PRODUÇÕES POR MÁQUINA (prévia do banco)
+     PRODUÇÕES POR MÁQUINA: um card por máquina, agrupado por linha
      ======================================================================= */
+  const ORDEM_LINHAS = ['Algodão', 'Hastes', 'Intermediário'];
+  // enquanto a linha não é cadastrada na aba Taxas e linhas, sugere pelo nome
+  function linhaSugerida(m) {
+    const c = codigoMaquina(m.nome);
+    if (/^(QUA|QDN)/.test(c)) return 'Algodão';
+    if (/^HAS/.test(c)) return 'Hastes';
+    return '';
+  }
+  const linhaDe = (m) => m.linha || linhaSugerida(m) || 'Sem linha';
+
+  const somarDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return hojeISO(d); };
+  // semana de segunda a domingo
+  const inicioSemana = (iso) => somarDias(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+  const pct = (real, meta) => (meta > 0 ? Math.round((real / meta) * 100) : null);
+  const classeEfic = (p) => (p === null ? 'sem' : p >= 95 ? 'boa' : p >= 80 ? 'media' : 'baixa');
+  const fmtPct = (p) => (p === null ? '—' : p + '%');
+  const metaPlanejada = (m, turno, dia) => Object.values(metasDoTurno(m, turno, dia)).reduce((a, b) => a + (Number(b) || 0), 0);
+
+  const pDia = $('#p-dia'), pPeriodo = $('#p-periodo'), pFiltro = $('#p-filtro');
+  let regsSemana = [], semanaCarregada = '';
+
+  async function renderProducoes(forcar) {
+    if (!pDia.value) { const t = turnoAgora(); pDia.value = t.dia; }
+    const dia = pDia.value, seg = inicioSemana(dia), dom = somarDias(seg, 6);
+    $('#p-semana').textContent = `Semana de ${formatarDia(seg)} a ${formatarDia(dom)} (segunda a domingo). Eficiência = produção ÷ meta das horas já lançadas.`;
+    if (forcar || semanaCarregada !== seg) {
+      const caixa = $('#cards-producao');
+      caixa.innerHTML = '<div class="card carregando">Carregando…</div>';
+      try {
+        regsSemana = REMOTO ? await nuvem.periodo(seg, dom) : Object.values(dados.banco).filter((r) => r.dia >= seg && r.dia <= dom);
+        semanaCarregada = seg;
+      } catch (e) { caixa.innerHTML = ''; toast('Sem conexão com o servidor: ' + e.message, true); return; }
+    }
+    desenharCards(dia, seg);
+    renderBanco();
+  }
+
+  function resumoMaquina(m, dia, seg) {
+    const regs = regsSemana.filter((r) => r.maquinaId === m.id);
+    const metaReg = (r) => (r.meta === null || r.meta === undefined ? metaDe(m, r.turno, r.hora, r.dia) || 0 : Number(r.meta));
+    const soma = (lista, f) => lista.reduce((a, r) => a + (Number(f(r)) || 0), 0);
+    const doDia = regs.filter((r) => r.dia === dia);
+    const turnos = ['A', 'B', 'C'].filter((t) => (m.turnos || []).includes(t) || doDia.some((r) => r.turno === t)).map((t) => {
+      const rs = doDia.filter((r) => r.turno === t);
+      return { t, prod: soma(rs, (r) => r.producao), meta: soma(rs, metaReg), horas: rs.length, total: horariosDe(m, t).length, plan: metaPlanejada(m, t, dia) };
+    });
+    const dias = Array.from({ length: 7 }, (_, i) => somarDias(seg, i));
+    const semana = {
+      prod: soma(regs, (r) => r.producao), meta: soma(regs, metaReg),
+      plan: dias.reduce((a, d) => a + (m.turnos || []).reduce((b, t) => b + metaPlanejada(m, t, d), 0), 0),
+    };
+    const fonteImp = pPeriodo.value === 'semana' ? regs : doDia;
+    const imp = new Map();
+    fonteImp.forEach((r) => {
+      const mots = r.motivos || [];
+      if (!mots.length) return;
+      const perda = Math.max(metaReg(r) - (Number(r.producao) || 0), 0) / mots.length;
+      mots.forEach((nome) => { const x = imp.get(nome) || { nome, horas: 0, perda: 0 }; x.horas++; x.perda += perda; imp.set(nome, x); });
+    });
+    const impactos = [...imp.values()].sort((a, b) => b.perda - a.perda || b.horas - a.horas);
+    return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: soma(doDia, metaReg) }, semana, impactos, temDados: regs.length > 0 };
+  }
+
+  function htmlCard(m, r) {
+    const pDiaEf = pct(r.dia.prod, r.dia.meta);
+    const pSem = pct(r.semana.prod, r.semana.meta);
+    const avanco = r.semana.plan > 0 ? Math.min(100, Math.round((r.semana.prod / r.semana.plan) * 100)) : 0;
+    const linhasTurno = r.turnos.map((x) => {
+      const p = pct(x.prod, x.meta);
+      return `<tr><td><span class="t-tag">${x.t}</span></td><td class="num">${x.horas ? fmt(x.prod) : '—'}</td>
+        <td class="num suave">${x.horas ? fmt(x.meta) : '—'}</td><td class="num"><span class="ef ${classeEfic(p)}">${fmtPct(p)}</span></td>
+        <td class="num suave">${x.horas}/${x.total}</td></tr>`;
+    }).join('');
+    const top = r.impactos.slice(0, 5);
+    const resto = r.impactos.length - top.length;
+    const impHtml = top.length ? `<ul class="imp-lista">${top.map((i) => `<li><span class="imp-nome">${esc(i.nome)}</span>
+        <span class="imp-num">${i.horas} h${i.perda >= 1 ? ` · −${fmt(Math.round(i.perda))}` : ''}</span></li>`).join('')}</ul>${resto > 0 ? `<p class="imp-mais">+${resto} outros</p>` : ''}`
+      : '<p class="imp-vazio">Sem impactos lançados</p>';
+    return `<article class="card-maq ${r.temDados ? '' : 'vazio'}">
+      <header><h3>${esc(m.nome)}</h3><span class="ef grande ${classeEfic(pDiaEf)}" title="Eficiência do dia">${fmtPct(pDiaEf)}</span></header>
+      <table class="tab-turnos"><thead><tr><th></th><th>Produção</th><th>Meta</th><th>Efic.</th><th>Horas</th></tr></thead>
+        <tbody>${linhasTurno}</tbody>
+        <tfoot><tr><td>Dia</td><td class="num">${fmt(r.dia.prod)}</td><td class="num suave">${fmt(r.dia.meta)}</td><td class="num"><span class="ef ${classeEfic(pDiaEf)}">${fmtPct(pDiaEf)}</span></td><td></td></tr></tfoot>
+      </table>
+      <div class="semana">
+        <div class="semana-topo"><span>Entrega na semana</span><strong>${fmt(r.semana.prod)}</strong></div>
+        <div class="barra" title="${avanco}% da meta planejada da semana"><i style="width:${avanco}%"></i></div>
+        <div class="semana-info"><span>${r.semana.plan > 0 ? `${avanco}% de ${fmt(r.semana.plan)} planejados` : 'Sem meta planejada'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
+      </div>
+      <div class="impactos"><h4>Impactos ${pPeriodo.value === 'semana' ? 'da semana' : 'do dia'}</h4>${impHtml}</div>
+    </article>`;
+  }
+
+  function desenharCards(dia, seg) {
+    const termo = semAcento(pFiltro.value.trim()).replace(/\s+/g, '');
+    const maqs = dados.maquinas.filter((m) => m.ativa !== false || regsSemana.some((r) => r.maquinaId === m.id))
+      .filter((m) => !termo || semAcento(m.nome).replace(/\s+/g, '').includes(termo))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+    const grupos = new Map();
+    maqs.forEach((m) => { const l = linhaDe(m); if (!grupos.has(l)) grupos.set(l, []); grupos.get(l).push(m); });
+    const ordem = (l) => (l === 'Sem linha' ? 999 : ORDEM_LINHAS.includes(l) ? ORDEM_LINHAS.indexOf(l) : 100);
+    const nomes = [...grupos.keys()].sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b, 'pt-BR'));
+    $('#cards-producao').innerHTML = nomes.length ? nomes.map((l) => {
+      const ms = grupos.get(l);
+      const res = ms.map((m) => resumoMaquina(m, dia, seg));
+      const tp = res.reduce((a, r) => a + r.dia.prod, 0), tm = res.reduce((a, r) => a + r.dia.meta, 0);
+      return `<section class="grupo-linha"><div class="grupo-cab"><h2>${l === 'Sem linha' ? 'Sem linha definida' : 'Linhas ' + esc(l)}</h2>
+        <span>${ms.length} ${ms.length === 1 ? 'máquina' : 'máquinas'} · dia ${fmt(tp)} de ${fmt(tm)} · <span class="ef ${classeEfic(pct(tp, tm))}">${fmtPct(pct(tp, tm))}</span></span></div>
+        <div class="grade-cards">${ms.map((m, i) => htmlCard(m, res[i])).join('')}</div></section>`;
+    }).join('') : `<div class="card vazio-taxa">${termo ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada.'}</div>`;
+  }
+
+  pDia.addEventListener('change', () => renderProducoes());
+  pPeriodo.addEventListener('change', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
+  pFiltro.addEventListener('input', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
+  $('#btn-atualizar-prod').addEventListener('click', () => renderProducoes(true));
+
+  // tabela de conferência (dentro do "Registros enviados")
   async function renderBanco() {
     $('#btn-limpar-banco').hidden = REMOTO;
     let fonte = Object.values(dados.banco);
     if (REMOTO) {
       $('#tabela-banco').innerHTML = '<tr><td colspan="10" class="carregando">Carregando…</td></tr>';
-      try { fonte = await nuvem.recentes(500); } catch (e) { toast('Sem conexão com o servidor: ' + e.message, true); return; }
+      try { fonte = await nuvem.recentes(500); } catch (e) { return; }
     }
     const regs = fonte.sort((a, b) =>
       b.dia.localeCompare(a.dia) || a.turno.localeCompare(b.turno) || a.maquinaNome.localeCompare(b.maquinaNome) ||
@@ -1405,7 +1543,7 @@
     if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Clique de novo para apagar'; return; }
     localStorage.removeItem(CHAVES.banco); localStorage.removeItem(CHAVES.rascunhos);
     b.dataset.confirmar = ''; b.textContent = 'Apagar dados de teste';
-    renderBanco(); toast('Dados de teste apagados');
+    renderProducoes(true); toast('Dados de teste apagados');
   });
 
   /* ---------------- Login e início ---------------- */

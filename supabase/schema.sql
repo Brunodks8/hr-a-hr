@@ -44,8 +44,10 @@ create table if not exists public.maquinas (
   metas       jsonb not null default '{}',
   taxa        numeric,
   ativa       boolean not null default true,
+  linha       text,
   atualizado_em timestamptz not null default now()
 );
+alter table public.maquinas add column if not exists linha text;
 
 create table if not exists public.motivos (
   id    text primary key,

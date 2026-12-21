@@ -20,7 +20,7 @@
     <nav class="nav" id="nav" aria-label="Navegação principal">
       <a href="#quadro" data-route="quadro">Quadro</a>
       <a href="#maquinas" data-route="maquinas" class="so-admin">Ajuste metas e máquinas</a>
-      <a href="#taxas" data-route="taxas" class="so-admin">Taxas</a>
+      <a href="#taxas" data-route="taxas" class="so-admin">Taxas e linhas</a>
       <a href="#motivos" data-route="motivos" class="so-admin">Inserir motivos</a>
       <a href="#producoes" data-route="producoes" class="so-admin">Produções por máquina</a>
     </nav>
@@ -153,13 +153,15 @@
     <!-- ============ TAXAS ============ -->
     <section id="view-taxas" class="view" hidden>
       <div class="card estreito-taxas">
-        <h2>Taxas</h2>
-        <p class="ajuda">Produção por minuto de cada máquina. Quando a máquina tem taxa, a meta de cada hora do quadro é <b>taxa × minutos da linha</b> (ex.: 13,4 × 60 = 804 numa hora cheia). Turno com capacidade 0 na planilha continua sem meta. Deixe em branco para usar a capacidade da planilha. A lista vem das máquinas de "Ajuste metas e máquinas", e a taxa é salva ao sair do campo.</p>
+        <h2>Taxas e linhas</h2>
+        <p class="ajuda">Produção por minuto de cada máquina. Quando a máquina tem taxa, a meta de cada hora do quadro é <b>taxa × minutos do horário</b> (ex.: 13,4 × 60 = 804 numa hora cheia). Turno com capacidade 0 na planilha continua sem meta. Deixe em branco para usar a capacidade da planilha. A lista vem das máquinas de "Ajuste metas e máquinas", e a taxa é salva ao sair do campo.</p>
+        <p class="ajuda">A <b>Linha</b> agrupa os cards de "Produções por máquina" (ex.: Algodão, Hastes, Intermediário).</p>
+        <datalist id="lista-linhas"></datalist>
         <input type="search" id="filtro-taxa" class="busca" placeholder="Filtrar máquina (ex: qua)" autocomplete="off">
         <p id="qtd-taxas" class="msg"></p>
         <div class="rolagem">
           <table class="tabela-simples tabela-taxas">
-            <thead><tr><th>Máquina</th><th>Taxa (por minuto)</th><th>Meta numa hora cheia</th></tr></thead>
+            <thead><tr><th>Máquina</th><th>Linha</th><th>Taxa (por minuto)</th><th>Meta numa hora cheia</th></tr></thead>
             <tbody id="tabela-taxas"></tbody>
           </table>
         </div>
@@ -200,7 +202,19 @@
     <section id="view-producoes" class="view" hidden>
       <div class="card">
         <h2>Produções por máquina</h2>
-        <p class="ajuda">O dashboard vem depois. Por enquanto esta tela mostra o que está gravado no "banco" do protótipo (salvo neste navegador), para conferir que o envio não duplica: cada linha é única por dia + turno + máquina + hora.</p>
+        <div class="prod-filtros">
+          <label class="campo"><span>Dia</span><input type="date" id="p-dia"></label>
+          <label class="campo"><span>Impactos de</span>
+            <select id="p-periodo"><option value="dia">Dia</option><option value="semana">Semana</option></select></label>
+          <label class="campo"><span>Máquina</span><input type="search" id="p-filtro" placeholder="Filtrar (ex: has)" autocomplete="off"></label>
+          <button id="btn-atualizar-prod" class="btn">Atualizar</button>
+        </div>
+        <p id="p-semana" class="ajuda"></p>
+      </div>
+      <div id="cards-producao"></div>
+      <details class="card registros-brutos">
+        <summary>Registros enviados (conferência)</summary>
+        <p class="ajuda">Cada linha é única por dia + turno + máquina + hora. Reenviar atualiza a mesma linha e soma 1 na versão.</p>
         <div class="acoes">
           <button id="btn-limpar-banco" class="btn perigo">Apagar dados de teste</button>
           <span id="qtd-registros" class="msg"></span>
@@ -213,7 +227,7 @@
             <tbody id="tabela-banco"></tbody>
           </table>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 
