@@ -1,0 +1,12 @@
+# Render: New > Blueprint e escolha este repositório (ou New > Static Site com as mesmas opções).
+services:
+  - type: web
+    name: hora-a-hora
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      # sempre buscar a versão nova do site nos tablets
+      - path: /*
+        name: Cache-Control
+        value: no-cache

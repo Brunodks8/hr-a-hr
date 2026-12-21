@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F4B55">
+  <title>Hora a Hora · Produção</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%236EE1DC' stroke-width='7' stroke-dasharray='56 100'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <strong>Hora a Hora</strong>
+        <small>Controle de produção</small>
+      </div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Navegação principal">
+      <a href="#quadro" data-route="quadro">Quadro</a>
+      <a href="#maquinas" data-route="maquinas" class="so-admin">Ajuste metas e máquinas</a>
+      <a href="#taxas" data-route="taxas" class="so-admin">Taxas</a>
+      <a href="#motivos" data-route="motivos" class="so-admin">Inserir motivos</a>
+      <a href="#producoes" data-route="producoes" class="so-admin">Produções por máquina</a>
+    </nav>
+    <div class="usuario" id="usuario" hidden>
+      <span id="usuario-nome"></span>
+      <button id="btn-sair" class="btn mini claro">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ LOGIN ============ -->
+    <section id="view-login" class="view" hidden>
+      <div class="card login">
+        <h1>Entrar</h1>
+        <form id="form-login">
+          <label class="campo"><span>E-mail</span><input type="email" id="login-email" autocomplete="username" required></label>
+          <label class="campo"><span>Senha</span><input type="password" id="login-senha" autocomplete="current-password" required></label>
+          <button class="btn primario grande">Entrar</button>
+        </form>
+        <p id="login-msg" class="msg" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ============ QUADRO HORA A HORA ============ -->
+    <section id="view-quadro" class="view">
+      <div class="card filtros">
+        <label class="campo">
+          <span>Dia <b class="obrig">*</b></span>
+          <input type="date" id="f-dia">
+        </label>
+        <label class="campo">
+          <span>Turno <b class="obrig">*</b></span>
+          <select id="f-turno">
+            <option value="">Selecione…</option>
+            <option value="A">Turno A</option>
+            <option value="B">Turno B</option>
+            <option value="C">Turno C</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Máquina <b class="obrig">*</b></span>
+          <select id="f-maquina"></select>
+        </label>
+        <label class="campo">
+          <span>Operador <b class="obrig">*</b></span>
+          <input type="text" id="f-operador" list="lista-operadores" placeholder="Nome do operador" autocomplete="off">
+          <datalist id="lista-operadores"></datalist>
+        </label>
+      </div>
+
+      <div class="card quadro">
+        <div class="quadro-head">
+          <h1 id="quadro-titulo">Selecione turno e máquina</h1>
+          <div class="legenda">
+            <span><i class="dot ok"></i>Meta atingida</span>
+            <span><i class="dot baixo"></i>Abaixo da meta</span>
+            <span><i class="dot enviado"></i>Enviado</span>
+            <span><i class="dot alterado"></i>Alterado, falta enviar</span>
+          </div>
+        </div>
+        <p id="info-meta" class="info-meta"></p>
+
+        <table class="tabela-hh">
+          <thead>
+            <tr>
+              <th class="col-hora">Hora</th>
+              <th class="col-meta">Meta</th>
+              <th class="col-prod">Produção</th>
+              <th class="col-imp">Impacto <small>(até 3 motivos)</small></th>
+              <th class="col-acao"></th>
+            </tr>
+          </thead>
+          <tbody id="tabela-corpo"></tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <td id="tot-meta">–</td>
+              <td id="tot-prod">–</td>
+              <td colspan="2"><span id="tot-perc" class="perc">–</span></td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="quadro-rodape">
+          <p id="msg-envio" class="msg" role="status"></p>
+          <button id="btn-enviar" class="btn primario grande">Enviar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AJUSTE METAS E MÁQUINAS ============ -->
+    <section id="view-maquinas" class="view" hidden>
+      <div class="card" id="importar-local" hidden>
+        <h2>Cadastros deste navegador</h2>
+        <p class="ajuda">Este navegador ainda tem máquinas, taxas e motivos do período de testes. Você pode copiar para o servidor o que ainda não existe lá. A capacidade da semana precisa ser importada de novo pela planilha.</p>
+        <button class="btn primario" id="btn-importar-local">Copiar para o servidor</button>
+      </div>
+      <div class="card">
+        <h2>Capacidade da semana (planilha)</h2>
+        <p class="ajuda">Excel ou CSV com as colunas <b>Data</b>, <b>Turno</b>, <b>Maquinas</b> e <b>Capacidade</b> (as demais são ignoradas). A capacidade do turno vira a meta do quadro, dividida pelos minutos de cada horário.</p>
+        <div class="acoes" style="margin-top:0">
+          <label class="arquivo">
+            <input type="file" id="arquivo-capacidade" accept=".xlsx,.xls,.csv,.txt">
+            <span class="btn primario">Importar planilha da semana</span>
+          </label>
+          <span id="cap-atual" class="msg"></span>
+        </div>
+        <div id="resultado-capacidade" class="resultado-importacao" hidden></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Máquinas</h2>
+          <form id="form-maquina" class="form-linha">
+            <input type="text" id="nova-maquina" placeholder="Nome da máquina (ex: Haste Maq 6)" required>
+            <input type="number" id="nova-meta" placeholder="Meta/hora" min="0" required>
+            <button class="btn primario">Cadastrar</button>
+          </form>
+          <input type="search" id="filtro-maquina" class="busca" placeholder="Filtrar máquina (ex: bol)" autocomplete="off">
+          <p id="qtd-maquinas" class="msg"></p>
+          <ul id="lista-maquinas" class="lista"></ul>
+          <div id="paginacao-maq" class="paginacao"></div>
+        </div>
+        <div class="card" id="painel-metas">
+          <h2>Metas por hora</h2>
+          <p class="ajuda">Escolha uma máquina na lista ao lado.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAXAS ============ -->
+    <section id="view-taxas" class="view" hidden>
+      <div class="card estreito-taxas">
+        <h2>Taxas</h2>
+        <p class="ajuda">Produção por minuto de cada máquina. Quando a máquina tem taxa, a meta de cada hora do quadro é <b>taxa × minutos da linha</b> (ex.: 13,4 × 60 = 804 numa hora cheia). Turno com capacidade 0 na planilha continua sem meta. Deixe em branco para usar a capacidade da planilha. A lista vem das máquinas de "Ajuste metas e máquinas", e a taxa é salva ao sair do campo.</p>
+        <input type="search" id="filtro-taxa" class="busca" placeholder="Filtrar máquina (ex: qua)" autocomplete="off">
+        <p id="qtd-taxas" class="msg"></p>
+        <div class="rolagem">
+          <table class="tabela-simples tabela-taxas">
+            <thead><tr><th>Máquina</th><th>Taxa (por minuto)</th><th>Meta numa hora cheia</th></tr></thead>
+            <tbody id="tabela-taxas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ INSERIR MOTIVOS ============ -->
+    <section id="view-motivos" class="view" hidden>
+      <div class="grid-motivos">
+        <div class="card">
+          <h2>Importar por planilha</h2>
+          <p class="ajuda">Excel (.xlsx, .xls) ou CSV. O site lê a primeira aba e a coluna com o título <b>Motivo</b> (ou a primeira coluna, se não houver esse título). Motivos que já existem não são duplicados, mesmo com diferença de acento ou maiúscula.</p>
+          <label class="arquivo">
+            <input type="file" id="arquivo-motivos" accept=".xlsx,.xls,.csv,.txt">
+            <span class="btn primario">Escolher planilha</span>
+          </label>
+          <div class="acoes">
+            <button class="btn mini" id="btn-modelo-motivos">Baixar modelo</button>
+            <button class="btn mini" id="btn-exportar-motivos">Baixar lista atual</button>
+          </div>
+          <div id="resultado-importacao" class="resultado-importacao" hidden></div>
+        </div>
+
+        <div class="card">
+          <h2>Motivos de impacto</h2>
+          <form id="form-motivo" class="form-linha">
+            <input type="text" id="novo-motivo" placeholder="Adicionar um motivo (ex: Haste falhada)" required>
+            <button class="btn primario">Adicionar</button>
+          </form>
+          <input type="search" id="busca-motivo" class="busca" placeholder="Buscar na lista…">
+          <p id="qtd-motivos" class="msg"></p>
+          <ul id="lista-motivos" class="lista lista-rolagem"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PRODUÇÕES POR MÁQUINA ============ -->
+    <section id="view-producoes" class="view" hidden>
+      <div class="card">
+        <h2>Produções por máquina</h2>
+        <p class="ajuda">O dashboard vem depois. Por enquanto esta tela mostra o que está gravado no "banco" do protótipo (salvo neste navegador), para conferir que o envio não duplica: cada linha é única por dia + turno + máquina + hora.</p>
+        <div class="acoes">
+          <button id="btn-limpar-banco" class="btn perigo">Apagar dados de teste</button>
+          <span id="qtd-registros" class="msg"></span>
+        </div>
+        <div class="rolagem">
+          <table class="tabela-simples">
+            <thead>
+              <tr><th>Dia</th><th>Turno</th><th>Máquina</th><th>Hora</th><th>Meta</th><th>Produção</th><th>Impacto</th><th>Operador</th><th>Versão</th><th>Atualizado em</th></tr>
+            </thead>
+            <tbody id="tabela-banco"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="js/vendor/xlsx.full.min.js"></script>
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

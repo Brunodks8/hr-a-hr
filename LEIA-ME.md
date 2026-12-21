@@ -1,0 +1,81 @@
+# Hora a Hora · protótipo
+
+Dois modos:
+- **Teste**: `js/config.js` vazio. Abra `index.html` no navegador; os dados ficam só nele (localStorage).
+- **Produção**: `js/config.js` com a URL e a chave anon do Supabase. O site pede login e grava no Supabase.
+
+## Colocar no ar (Supabase + Render)
+1. Supabase: crie o projeto, abra SQL Editor, cole `supabase/schema.sql` e rode.
+2. Supabase > Authentication > Users > Add user: crie o seu usuário (marque Auto Confirm) e os logins dos tablets.
+3. SQL Editor: `update public.perfis set papel = 'admin' where id = (select id from auth.users where email = 'SEU-EMAIL');`
+4. Project Settings > API: copie Project URL e a chave anon public para `js/config.js`.
+5. Suba a pasta num repositório do GitHub e, no Render, New > Blueprint (usa `render.yaml`) ou New > Static Site, publish directory `.`.
+Papéis: **admin** vê todas as abas; **operador** vê só o Quadro (RLS no banco garante isso também).
+
+Feito para tablet (paisagem e retrato, toque), e também funciona no computador e no celular.
+
+## Arquivos
+- `index.html`: as 4 telas (Quadro, Ajuste metas e máquinas, Inserir motivos, Produções por máquina)
+- `css/style.css`: visual com a paleta Viveo (turquesa #6EE1DC, turquesa escuro #0F4B55; rosa claro, rosa e creme só em destaques)
+- `js/app.js`: regras do quadro, cadastros, importação de motivos e o envio sem duplicar
+- `js/vendor/xlsx.full.min.js`: leitor de Excel (SheetJS 0.18.5, licença Apache 2.0), fica junto para funcionar sem internet
+
+## Horários
+Ficam em "Ajuste metas e máquinas", por máquina e por turno, cada um com a sua meta.
+Cada turno tem o início na máquina, que é quando o turno anterior sai (A 06:20, B 15:14, C 23:30) e as linhas do quadro (A 07:00…15:14, B 16:00…23:30, C 00:00…06:00, 06:20).
+Cada linha cobre o período desde a linha anterior; a primeira começa no início na máquina (A: 07:00 = 06:20 às 07:00; B: 16:00 = 15:14 às 16:00; C: 00:00 = 23:30 às 00:00).
+
+## Capacidade da semana (meta do quadro)
+Em "Ajuste metas e máquinas" > Importar planilha da semana. Usa as colunas Data, Turno, Maquinas e Capacidade
+(Dia, Semana, Codsemana&dia&turno&maq e Meta são ignoradas). Aceita número com vírgula (6137,2).
+- A capacidade é do turno inteiro e é dividida entre os horários pelos minutos de cada um
+  (turno A de 06:20 a 15:14 = 534 min; 07:00 recebe 40/534, 08:00 recebe 60/534… e 15:14 recebe 14/534). A soma bate com a capacidade.
+- Horários com meta manual 0 (intervalo) ficam sem meta e fora da divisão.
+- Capacidade 0 = máquina sem programação no turno ("Sem meta").
+- Dia sem planilha usa as metas manuais da máquina.
+- Reimportar substitui só os dias que estão na planilha nova. Máquinas que não existem podem ser cadastradas na hora.
+
+## Taxas
+Aba "Taxas": lista as máquinas cadastradas e recebe a taxa (peças por minuto) de cada uma, digitada à mão.
+Quando a máquina tem taxa, a meta de cada linha do quadro = taxa × minutos da linha (13,4 × 60 = 804 numa hora cheia).
+Prioridade da meta: capacidade 0 na planilha (sem meta) > taxa > capacidade da planilha dividida pelos minutos > meta manual.
+Pausas ainda não são descontadas: dá para marcar a linha inteira com meta manual 0 (intervalo).
+
+## Motivos por planilha
+Em "Inserir motivos" > Escolher planilha (.xlsx, .xls ou .csv). Lê a primeira aba, na coluna com título "Motivo"
+(ou a primeira coluna). Mostra uma prévia antes de gravar: novos, já cadastrados e repetidos. Nada é duplicado.
+
+## Como o envio evita duplicar
+Cada registro tem a chave única **dia + turno + máquina + hora**.
+No envio, para cada hora preenchida:
+- não existe no banco: insere (versão 1)
+- existe e mudou (produção ou motivos): atualiza no mesmo registro (versão +1)
+- existe e é igual: não faz nada
+
+O operador não entra na chave: se trocar de operador no meio do turno, a hora continua sendo uma só, e o registro guarda quem enviou por último.
+
+## Banco (Supabase)
+Esquema completo em `supabase/schema.sql`. Resumo da ideia original abaixo.
+
+## Sugestão para o banco de verdade (SQL)
+```sql
+CREATE TABLE producao_hora (
+  id            BIGINT IDENTITY PRIMARY KEY,
+  dia           DATE        NOT NULL,   -- dia em que o turno começou
+  turno         CHAR(1)     NOT NULL,
+  maquina_id    INT         NOT NULL REFERENCES maquina(id),
+  hora          TIME        NOT NULL,
+  meta          INT         NULL,       -- meta da hora no momento do envio
+  producao      INT         NOT NULL,
+  operador      VARCHAR(80) NOT NULL,
+  versao        INT         NOT NULL DEFAULT 1,
+  atualizado_em DATETIME    NOT NULL,
+  CONSTRAINT uq_hora UNIQUE (dia, turno, maquina_id, hora)
+);
+CREATE TABLE producao_hora_motivo (
+  producao_hora_id BIGINT REFERENCES producao_hora(id),
+  motivo_id        INT    REFERENCES motivo(id),
+  PRIMARY KEY (producao_hora_id, motivo_id)
+);
+```
+O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maquina_id, hora) DO UPDATE` (PostgreSQL). A restrição `UNIQUE` garante que nem um envio duplo por clique repetido cria linha duplicada.
