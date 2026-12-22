@@ -432,3 +432,45 @@ tr.st-baixo td:first-child { border-left-color: var(--rosa-claro); }
 @media (max-width: 640px) {
   .quadro-rodape .msg { text-align: left; flex-basis: 100%; }
 }
+
+/* ---------- Modo TV (Produções por máquina) ---------- */
+.prod-titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.prod-titulo h2 { margin: 0; }
+body.modo-tv { overflow: hidden; background: var(--fundo); }
+body.modo-tv .topbar { display: none; }
+body.modo-tv main { max-width: none; padding: 0; }
+.tv { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 1.2vh 1.2vw 0; gap: 1vh; }
+.tv-topo { display: flex; align-items: center; gap: 1.4vw; flex-wrap: nowrap; min-height: 0; }
+.tv-topo h2 { margin: 0; font-size: clamp(18px, 3.2vh, 44px); white-space: nowrap; }
+.tv-resumo { color: var(--texto-suave); font-size: clamp(13px, 2vh, 28px); white-space: nowrap; }
+.tv-resumo .ef { font-size: 0.9em; }
+.tv-pag { display: flex; gap: 6px; margin-left: auto; }
+.tv-pag i { width: 10px; height: 10px; border-radius: 50%; background: var(--linha); }
+.tv-pag i.ativa { background: var(--turquesa-escuro); }
+.tv-relogio { font-size: clamp(16px, 2.6vh, 36px); font-weight: 700; color: var(--turquesa-escuro); font-variant-numeric: tabular-nums; }
+.tv-ctrl { display: flex; gap: 4px; opacity: .35; transition: opacity .2s; }
+.tv-ctrl:hover, .tv-ctrl:focus-within { opacity: 1; }
+.tv-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--linha); background: var(--branco); color: var(--turquesa-escuro); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
+.tv-btn:hover { background: var(--turquesa-10); }
+.tv-grade { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 1.2vh 1vw; }
+.tv-grade.entrando { animation: tv-entra .5s ease; }
+@keyframes tv-entra { from { opacity: 0; transform: translateX(3vw); } to { opacity: 1; transform: none; } }
+.tv-grade .card-maq { font-size: clamp(11px, 2.25vh, 34px); padding: 1.1vh 0.9vw; gap: 0.8vh; min-height: 0; overflow: hidden; justify-content: space-between; }
+.tv-grade .card-maq h3 { font-size: 1.55em; }
+.tv-grade .ef { font-size: 0.95em; min-width: 3.4em; }
+.tv-grade .ef.grande { font-size: 1.2em; }
+.tv-grade .tab-turnos { font-size: 1em; }
+.tv-grade .tab-turnos th { font-size: 0.72em; }
+.tv-grade .tab-turnos td { padding: 0.35em 0.3em; }
+.tv-grade .t-tag { width: 1.6em; height: 1.6em; font-size: 0.9em; }
+.tv-grade .semana { padding: 0.6em 0.8em; }
+.tv-grade .semana-topo { font-size: 0.8em; }
+.tv-grade .semana-topo strong { font-size: 1.6em; }
+.tv-grade .barra { height: 0.5em; }
+.tv-grade .semana-info { font-size: 0.85em; }
+.tv-progresso { height: 4px; background: var(--linha); margin: 0 -1.2vw; }
+.tv-progresso i { display: block; height: 100%; width: 0; background: var(--turquesa); }
+@media (max-width: 900px) {
+  .tv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; overflow-y: auto; }
+  .tv-resumo { display: none; }
+}

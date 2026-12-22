@@ -188,8 +188,8 @@
 
     <!-- ============ PRODUÇÕES POR MÁQUINA ============ -->
     <section id="view-producoes" class="view" hidden>
-      <div class="card">
-        <h2>Produções por máquina</h2>
+      <div class="card prod-normal">
+        <div class="prod-titulo"><h2>Produções por máquina</h2><button id="btn-modo-tv" class="btn mini">Modo TV</button></div>
         <div class="prod-filtros">
           <label class="campo"><span>Dia</span><input type="date" id="p-dia"></label>
           <label class="campo"><span>Máquina</span><input type="search" id="p-filtro" placeholder="Filtrar (ex: has)" autocomplete="off"></label>
@@ -197,7 +197,23 @@
         </div>
         <p id="p-semana" class="ajuda"></p>
       </div>
-      <div id="cards-producao"></div>
+      <div id="cards-producao" class="prod-normal"></div>
+      <div id="tv" class="tv" hidden>
+        <div class="tv-topo">
+          <h2 id="tv-titulo"></h2>
+          <span id="tv-resumo" class="tv-resumo"></span>
+          <span id="tv-pag" class="tv-pag"></span>
+          <span id="tv-relogio" class="tv-relogio"></span>
+          <div class="tv-ctrl">
+            <button id="tv-ant" class="tv-btn" title="Página anterior" aria-label="Página anterior">‹</button>
+            <button id="tv-pausa" class="tv-btn" title="Pausar" aria-label="Pausar">❚❚</button>
+            <button id="tv-prox" class="tv-btn" title="Próxima página" aria-label="Próxima página">›</button>
+            <button id="tv-sair" class="tv-btn" title="Sair do modo TV" aria-label="Sair do modo TV">✕</button>
+          </div>
+        </div>
+        <div id="tv-grade" class="tv-grade"></div>
+        <div class="tv-progresso"><i id="tv-barra"></i></div>
+      </div>
     </section>
   </main>
 

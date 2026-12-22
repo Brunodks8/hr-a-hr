@@ -17,6 +17,7 @@
     rascunhos: 'hh_rascunhos',
     operadores: 'hh_operadores',
     capacidades: 'hh_capacidades',
+    matriculas: 'hh_matriculas',
   };
 
   /* Início de cada turno na máquina (quando o turno anterior sai) e as linhas
@@ -412,7 +413,7 @@
     if (atual === 'quadro') prepararQuadro();
     if (atual === 'maquinas') { edicaoMaq = null; renderMaquinas(); }
     if (atual === 'motivos') renderMotivos();
-    if (atual === 'producoes') renderProducoes(true);
+    if (atual === 'producoes') { renderProducoes(true); if (querTV) ligarTV(false); } else desligarTV();
     if (atual === 'taxas') renderTaxas();
   }
 
@@ -504,6 +505,7 @@
     dados.rascunhos = r;
     const msg = $('#msg-envio');
     msg.textContent = Object.keys(pendentes).length ? 'Há horas pendentes de envio.' : '';
+    if (Object.keys(pendentes).length) lembrarMatricula();
     msg.className = 'msg';
   }
 
@@ -777,6 +779,7 @@
     if (!ops.includes(operador)) { ops.push(operador); ops.sort(); dados.operadores = ops; }
 
     const rasc = dados.rascunhos; delete rasc[ctxChave()]; dados.rascunhos = rasc;
+    const mats = ler(CHAVES.matriculas, {}); delete mats[ctxChave()]; gravar(CHAVES.matriculas, mats);
     Object.values(linhas).forEach((l) => { l.editando = false; });
     renderQuadro();
 
@@ -793,6 +796,87 @@
   fTurno.addEventListener('change', () => { preencherMaquinas(); carregarContexto(); });
   fMaquina.addEventListener('change', () => carregarContexto());
   [fDia, fTurno, fMaquina, fOperador].forEach((el) => el.addEventListener('input', () => el.closest('.campo').classList.remove('erro')));
+
+  /* ---------- Virada de turno: envio automático e quadro limpo ----------
+     Quando o turno acaba (ex.: 15:15), as horas digitadas e não enviadas vão
+     para o banco no turno em que foram digitadas, e o quadro passa para o turno
+     novo com a matrícula em branco. Se estiver sem internet, o rascunho fica
+     guardado no tablet e é enviado assim que a conexão voltar. Quem abriu de
+     propósito um turno antigo para corrigir não é tirado de lá. */
+  const chaveTurno = (dia, turno) => dia + '|' + turno;
+  const ORDEM_T = { A: 0, B: 1, C: 2 };
+  // turno (dia + turno) já terminou em relação ao turno atual?
+  function turnoEncerrado(dia, turno, agora) {
+    if (!agora.turno) return false;
+    return dia < agora.dia || (dia === agora.dia && ORDEM_T[turno] < ORDEM_T[agora.turno]);
+  }
+  function lembrarMatricula() {
+    if (!fDia.value || !fTurno.value || !fMaquina.value) return;
+    const m = ler(CHAVES.matriculas, {});
+    const v = fOperador.value.trim();
+    if (v) m[ctxChave()] = v; else delete m[ctxChave()];
+    gravar(CHAVES.matriculas, m);
+  }
+  fOperador.addEventListener('change', lembrarMatricula);
+
+  let turnoVisto = chaveTurno(turnoAgora().dia, turnoAgora().turno);
+  let enviandoAuto = false;
+
+  async function enviarRascunhosEncerrados(agora) {
+    if (enviandoAuto || enviando) return;
+    enviandoAuto = true;
+    try {
+      const rasc = dados.rascunhos;
+      const mats = ler(CHAVES.matriculas, {});
+      const aberto = !$('#view-quadro').hidden ? ctxChave() : '';
+      let enviados = 0;
+      for (const ctx of Object.keys(rasc)) {
+        const [dia, turno, maqId] = ctx.split('|');
+        if (ctx === aberto || !turnoEncerrado(dia, turno, agora)) continue;
+        const maq = dados.maquinas.find((m) => m.id === maqId);
+        if (!maq) continue;
+        // só vai o que tem produção digitada; hora vazia continua vazia
+        const regs = Object.entries(rasc[ctx]).filter(([, l]) => l.prod !== '' && l.prod !== null && l.prod !== undefined).map(([hora, l]) => ({
+          dia, turno, maquinaId: maq.id, maquinaNome: maq.nome, hora,
+          meta: metaDe(maq, turno, hora, dia), producao: Number(l.prod), motivos: [...(l.motivos || [])],
+          operador: mats[ctx] || 'automático',
+        }));
+        if (!regs.length) continue;
+        try {
+          if (REMOTO) await nuvem.salvarRegistros(regs); else upsert(regs);
+        } catch (e) { continue; } // sem conexão: tenta de novo no próximo ciclo
+        const r2 = dados.rascunhos; delete r2[ctx]; dados.rascunhos = r2;
+        const m2 = ler(CHAVES.matriculas, {}); delete m2[ctx]; gravar(CHAVES.matriculas, m2);
+        enviados += regs.length;
+      }
+      if (enviados) toast(`${enviados} ${enviados === 1 ? 'hora enviada' : 'horas enviadas'} automaticamente no fim do turno`);
+    } finally { enviandoAuto = false; }
+  }
+
+  async function verificarVirada() {
+    const agora = turnoAgora();
+    const chave = chaveTurno(agora.dia, agora.turno);
+    if (chave !== turnoVisto) {
+      const anterior = turnoVisto;
+      turnoVisto = chave;
+      // o quadro estava no turno que acabou: guarda o que foi digitado e passa para o turno novo
+      if (chaveTurno(fDia.value, fTurno.value) === anterior) {
+        $$('#tabela-corpo .inp-prod').forEach((i) => { if (!i.readOnly) i.dispatchEvent(new Event('change')); });
+        if (fMaquina.value) { salvarRascunho(); lembrarMatricula(); }
+        fDia.value = agora.dia;
+        fTurno.value = agora.turno;
+        fOperador.value = '';
+        preencherMaquinas();
+        if (!$('#view-quadro').hidden) await carregarContexto(true); else contextoAtual = '';
+        $('#msg-envio').textContent = '';
+        toast(`Turno ${agora.turno} começou: quadro pronto para o próximo operador`);
+      }
+    }
+    await enviarRascunhosEncerrados(agora);
+  }
+  setInterval(() => { if (logado) verificarVirada(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && logado) verificarVirada(); });
+  addEventListener('online', () => { if (logado) verificarVirada(); });
   $('#btn-enviar').addEventListener('click', enviar);
 
   /* =======================================================================
@@ -1443,19 +1527,21 @@
   const pDia = $('#p-dia'), pFiltro = $('#p-filtro');
   let regsSemana = [], semanaCarregada = '';
 
-  async function renderProducoes(forcar) {
-    if (!pDia.value) { const t = turnoAgora(); pDia.value = t.dia; }
+  let diaEscolhido = false; // sem escolha manual, a tela acompanha o dia de produção atual
+  async function renderProducoes(forcar, silencioso) {
+    if (!diaEscolhido || !pDia.value) pDia.value = turnoAgora().dia;
     const dia = pDia.value, seg = inicioSemana(dia), dom = somarDias(seg, 6);
     $('#p-semana').textContent = `Semana de ${formatarDia(seg)} a ${formatarDia(dom)} (segunda a domingo). Eficiência = produção ÷ meta total do turno, do dia ou da semana.`;
     if (forcar || semanaCarregada !== seg) {
       const caixa = $('#cards-producao');
-      caixa.innerHTML = '<div class="card carregando">Carregando…</div>';
+      if (!silencioso) caixa.innerHTML = '<div class="card carregando">Carregando…</div>';
       try {
         regsSemana = REMOTO ? await nuvem.periodo(seg, dom) : Object.values(dados.banco).filter((r) => r.dia >= seg && r.dia <= dom);
         semanaCarregada = seg;
-      } catch (e) { caixa.innerHTML = ''; toast('Sem conexão com o servidor: ' + e.message, true); return; }
+      } catch (e) { if (!silencioso) { caixa.innerHTML = ''; toast('Sem conexão com o servidor: ' + e.message, true); } return; }
     }
     desenharCards(dia, seg);
+    if (tv.ativo) desenharTV();
   }
 
   function resumoMaquina(m, dia, seg) {
@@ -1500,6 +1586,18 @@
     </article>`;
   }
 
+  function gruposDeLinha(termo) {
+    const maqs = dados.maquinas.filter((m) => m.ativa !== false || regsSemana.some((r) => r.maquinaId === m.id))
+      .filter((m) => !termo || semAcento(m.nome).replace(/\s+/g, '').includes(termo))
+      .sort((a, b) => (POSICAO_MAQ[codigoMaquina(a.nome)] ?? 999) - (POSICAO_MAQ[codigoMaquina(b.nome)] ?? 999)
+        || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+    const grupos = new Map();
+    maqs.forEach((m) => { const l = linhaDe(m); if (!grupos.has(l)) grupos.set(l, []); grupos.get(l).push(m); });
+    const ordem = (l) => (l === 'Sem linha' ? 999 : ORDEM_LINHAS.includes(l) ? ORDEM_LINHAS.indexOf(l) : 100);
+    return [...grupos.keys()].sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b, 'pt-BR')).map((l) => ({ linha: l, maquinas: grupos.get(l) }));
+  }
+  const tituloLinha = (l) => (l === 'Sem linha' ? 'Sem linha definida' : 'Linhas ' + l);
+
   function desenharCards(dia, seg) {
     const termo = semAcento(pFiltro.value.trim()).replace(/\s+/g, '');
     const maqs = dados.maquinas.filter((m) => m.ativa !== false || regsSemana.some((r) => r.maquinaId === m.id))
@@ -1520,7 +1618,116 @@
     }).join('') : `<div class="card vazio-taxa">${termo ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada.'}</div>`;
   }
 
-  pDia.addEventListener('change', () => renderProducoes());
+  /* ---------- Modo TV: 8 cards por página, passando sozinho a cada 30 s ---------- */
+  const TV_POR_PAGINA = 8, TV_SEGUNDOS = 30;
+  const tv = { ativo: false, pagina: 0, pausado: false, timer: null, relogio: null, atualizar: null };
+
+  function paginasTV() {
+    const pags = [];
+    gruposDeLinha('').forEach((g) => {
+      const total = Math.ceil(g.maquinas.length / TV_POR_PAGINA);
+      for (let i = 0; i < total; i++) pags.push({ linha: g.linha, todas: g.maquinas, maquinas: g.maquinas.slice(i * TV_POR_PAGINA, (i + 1) * TV_POR_PAGINA), parte: i + 1, partes: total });
+    });
+    return pags;
+  }
+
+  function desenharTV() {
+    const pags = paginasTV();
+    const dia = pDia.value, seg = inicioSemana(dia);
+    if (!pags.length) { $('#tv-titulo').textContent = 'Nenhuma máquina cadastrada'; $('#tv-grade').innerHTML = ''; return; }
+    tv.pagina = ((tv.pagina % pags.length) + pags.length) % pags.length;
+    const p = pags[tv.pagina];
+    const res = p.maquinas.map((m) => resumoMaquina(m, dia, seg));
+    const resLinha = p.todas.map((m) => resumoMaquina(m, dia, seg));
+    const tp = resLinha.reduce((a, r) => a + r.dia.prod, 0), tm = resLinha.reduce((a, r) => a + r.dia.meta, 0);
+    $('#tv-titulo').textContent = tituloLinha(p.linha) + (p.partes > 1 ? ` (${p.parte}/${p.partes})` : '');
+    $('#tv-resumo').innerHTML = `${formatarDia(dia)} · dia ${fmt(tp)} de ${fmt(tm)} <span class="ef ${classeEfic(pct(tp, tm))}">${fmtPct(pct(tp, tm))}</span>`;
+    $('#tv-pag').innerHTML = pags.map((_, i) => `<i class="${i === tv.pagina ? 'ativa' : ''}"></i>`).join('');
+    const grade = $('#tv-grade');
+    grade.innerHTML = p.maquinas.map((m, i) => htmlCard(m, res[i])).join('');
+    grade.classList.toggle('entrando', false); void grade.offsetWidth; grade.classList.toggle('entrando', true);
+  }
+
+  function reiniciarCicloTV() {
+    clearTimeout(tv.timer);
+    const barra = $('#tv-barra');
+    barra.style.transition = 'none'; barra.style.width = '0';
+    if (tv.pausado || !tv.ativo) return;
+    void barra.offsetWidth;
+    barra.style.transition = `width ${TV_SEGUNDOS}s linear`; barra.style.width = '100%';
+    tv.timer = setTimeout(() => irPaginaTV(1), TV_SEGUNDOS * 1000);
+  }
+
+  function irPaginaTV(passo) {
+    const total = paginasTV().length || 1;
+    const antes = tv.pagina;
+    tv.pagina = (tv.pagina + passo + total) % total;
+    desenharTV();
+    reiniciarCicloTV();
+    // ao voltar para a primeira página, busca os números novos no servidor
+    if (passo > 0 && tv.pagina < antes) renderProducoes(true, true);
+  }
+
+  function relogioTV() {
+    $('#tv-relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function ligarTV(telaCheia) {
+    tv.ativo = true;
+    document.body.classList.add('modo-tv');
+    $$('.prod-normal').forEach((el) => { el.hidden = true; });
+    $('#tv').hidden = false;
+    if (telaCheia && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    relogioTV();
+    clearInterval(tv.relogio); tv.relogio = setInterval(relogioTV, 10000);
+    // números atualizados a cada minuto, sem recarregar a página
+    clearInterval(tv.atualizar); tv.atualizar = setInterval(() => renderProducoes(true, true), 60000);
+    desenharTV();
+    reiniciarCicloTV();
+  }
+
+  function desligarTV() {
+    if (!tv.ativo) return;
+    tv.ativo = false;
+    clearTimeout(tv.timer); clearInterval(tv.relogio); clearInterval(tv.atualizar);
+    document.body.classList.toggle('modo-tv', false);
+    $$('.prod-normal').forEach((el) => { el.hidden = false; });
+    $('#tv').hidden = true;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+
+  let querTV = true; // ao abrir pelo menu, a aba já entra no modo TV
+  $('#btn-modo-tv').addEventListener('click', () => { querTV = true; ligarTV(true); });
+  $('#tv-sair').addEventListener('click', () => { querTV = false; desligarTV(); });
+  $('#tv-ant').addEventListener('click', () => irPaginaTV(-1));
+  $('#tv-prox').addEventListener('click', () => irPaginaTV(1));
+  $('#tv-pausa').addEventListener('click', (e) => {
+    tv.pausado = !tv.pausado;
+    e.currentTarget.textContent = tv.pausado ? '▶' : '❚❚';
+    e.currentTarget.title = tv.pausado ? 'Continuar' : 'Pausar';
+    reiniciarCicloTV();
+  });
+  let toqueX = null;
+  $('#tv').addEventListener('touchstart', (e) => { toqueX = e.touches[0].clientX; }, { passive: true });
+  $('#tv').addEventListener('touchend', (e) => {
+    if (toqueX === null) return;
+    const dx = e.changedTouches[0].clientX - toqueX; toqueX = null;
+    if (Math.abs(dx) > 60) irPaginaTV(dx < 0 ? 1 : -1);
+  });
+  addEventListener('keydown', (e) => {
+    if (!tv.ativo) return;
+    if (e.key === 'ArrowRight') irPaginaTV(1);
+    if (e.key === 'ArrowLeft') irPaginaTV(-1);
+  });
+  // clicar em "Produções por máquina" no menu abre já em tela cheia (o navegador só permite depois de um clique)
+  $('.nav a[data-route="producoes"]').addEventListener('click', () => {
+    querTV = true;
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  });
+
+  pDia.addEventListener('change', () => { diaEscolhido = !!pDia.value; renderProducoes(); });
   pFiltro.addEventListener('input', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
   $('#btn-atualizar-prod').addEventListener('click', () => renderProducoes(true));
 

@@ -84,3 +84,10 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 
 - Um card por máquina, agrupado pela **linha** (aba Taxas e linhas). Sem linha cadastrada, vale a linha padrão definida em `MAPA_LINHAS` no `js/app.js` (Algodão, Hastes, Intermediário), que também define a ordem dos cards.
 - No card: produção e meta por turno do dia escolhido, eficiência (produção ÷ meta das horas já lançadas) e entrega na semana (segunda a domingo) com o avanço sobre a meta planejada da semana. Os impactos vão para outra tela de consulta (a fazer).
+- **Modo TV:** ao abrir pelo menu, a aba entra em tela cheia com 8 cards por página (4 × 2), uma linha por vez, passando sozinha a cada 30 s e voltando ao começo. Os números são buscados de novo a cada minuto. Controles pequenos no canto: voltar, pausar, avançar e ✕ para sair. No tablet também dá para deslizar o dedo.
+
+## Virada de turno
+
+- A cada 15 s o quadro confere o turno. Quando ele muda (ex.: 15:15), as horas digitadas e não enviadas vão para o banco no turno em que foram digitadas, com a matrícula que estava no campo (ou "automático"). Hora vazia continua vazia.
+- O quadro passa para o turno novo, mantém a máquina e limpa a matrícula. Se o quadro estava aberto num turno antigo de propósito, ele fica onde está.
+- Sem internet, o rascunho fica guardado no tablet e é enviado sozinho quando a conexão volta.
