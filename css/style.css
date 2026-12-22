@@ -474,3 +474,8 @@ body.modo-tv main { max-width: none; padding: 0; }
   .tv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; overflow-y: auto; }
   .tv-resumo { display: none; }
 }
+
+.login-ou { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--texto-suave); font-size: 13px; }
+.login-ou::before, .login-ou::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
+.btn.largo { width: 100%; }
+.login-nota { margin: 8px 0 0; text-align: center; }

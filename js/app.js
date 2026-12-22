@@ -1770,6 +1770,20 @@
     $('#login-senha').value = '';
     await entrar();
   });
+  // entrada operacional: login anônimo do Supabase, com perfil painel (Quadro + Produções)
+  $('#btn-operacional').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const { error } = await sb.auth.signInAnonymously();
+    btn.disabled = false;
+    if (error) {
+      mostrarLogin(/disabled/i.test(error.message)
+        ? 'A entrada operacional ainda não está liberada no Supabase (Allow anonymous sign-ins).'
+        : 'Não consegui entrar: ' + error.message);
+      return;
+    }
+    await entrar();
+  });
   $('#btn-sair').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#quadro'; location.reload(); });
 
   async function iniciar() {

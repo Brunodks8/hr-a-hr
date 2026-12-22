@@ -15,8 +15,14 @@ create table if not exists public.perfis (
 create or replace function public.criar_perfil()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.perfis (id, nome) values (new.id, coalesce(new.raw_user_meta_data ->> 'nome', new.email))
-  on conflict (id) do nothing;
+  -- entrada operacional (login anônimo, sem e-mail nem senha) ganha o perfil painel
+  if coalesce(new.is_anonymous, false) then
+    insert into public.perfis (id, nome, papel) values (new.id, 'Entrada operacional', 'painel')
+    on conflict (id) do nothing;
+  else
+    insert into public.perfis (id, nome) values (new.id, coalesce(new.raw_user_meta_data ->> 'nome', new.email))
+    on conflict (id) do nothing;
+  end if;
   return new;
 end $$;
 
