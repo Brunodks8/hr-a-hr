@@ -46,32 +46,31 @@
 
     <!-- ============ QUADRO HORA A HORA ============ -->
     <section id="view-quadro" class="view">
-      <div class="card filtros">
-        <label class="campo">
-          <span>Dia <b class="obrig">*</b></span>
-          <input type="date" id="f-dia">
-        </label>
-        <label class="campo">
-          <span>Turno <b class="obrig">*</b></span>
-          <select id="f-turno">
-            <option value="">Selecione…</option>
-            <option value="A">Turno A</option>
-            <option value="B">Turno B</option>
-            <option value="C">Turno C</option>
-          </select>
-        </label>
-        <label class="campo">
-          <span>Máquina <b class="obrig">*</b></span>
-          <select id="f-maquina"></select>
-        </label>
-        <label class="campo">
-          <span>Matrícula <b class="obrig">*</b></span>
-          <input type="text" id="f-operador" list="lista-operadores" placeholder="Matrícula" autocomplete="off">
-          <datalist id="lista-operadores"></datalist>
-        </label>
-      </div>
-
       <div class="card quadro">
+        <div class="filtros">
+          <label class="campo">
+            <span>Dia <b class="obrig">*</b></span>
+            <input type="date" id="f-dia">
+          </label>
+          <label class="campo">
+            <span>Turno <b class="obrig">*</b></span>
+            <select id="f-turno">
+              <option value="">Selecione…</option>
+              <option value="A">Turno A</option>
+              <option value="B">Turno B</option>
+              <option value="C">Turno C</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Máquina <b class="obrig">*</b></span>
+            <select id="f-maquina"></select>
+          </label>
+          <label class="campo">
+            <span>Matrícula <b class="obrig">*</b></span>
+            <input type="text" id="f-operador" list="lista-operadores" placeholder="Matrícula" autocomplete="off">
+            <datalist id="lista-operadores"></datalist>
+          </label>
+        </div>
         <div class="quadro-head">
           <h1 id="quadro-titulo">Selecione turno e máquina</h1>
         </div>

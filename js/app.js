@@ -609,6 +609,7 @@
     });
 
     atualizarTotais();
+    ajustarAlturaQuadro();
 
     if (foco) {
       const tr = corpo.querySelector(`tr[data-hora="${foco.hora}"]`);
@@ -621,6 +622,25 @@
       }
     }
   }
+
+  /* Ajusta a altura das linhas do quadro para o turno inteiro caber na janela,
+     sem rolagem (computador e tablet). No celular as horas viram cartões e rolam. */
+  function ajustarAlturaQuadro() {
+    const view = $('#view-quadro'), card = $('.card.quadro');
+    if (view.hidden || innerWidth <= 640) { view.style.removeProperty('--alt'); return; }
+    const linhasTab = $$('#tabela-corpo tr').length || 1;
+    let alt = 50;
+    for (let i = 0; i < 5; i++) {
+      view.style.setProperty('--alt', alt + 'px');
+      const sobra = innerHeight - Math.max(document.documentElement.scrollHeight, card.getBoundingClientRect().bottom + scrollY + 6);
+      if (sobra >= 0 && sobra < linhasTab) break;
+      const novo = Math.max(24, Math.min(50, alt + (sobra < 0 ? Math.floor(sobra / linhasTab) - 1 : Math.floor(sobra / linhasTab))));
+      if (novo === alt) break;
+      alt = novo;
+    }
+  }
+  let timerAltura;
+  addEventListener('resize', () => { clearTimeout(timerAltura); timerAltura = setTimeout(ajustarAlturaQuadro, 100); });
 
   function atualizarTotais() {
     const maq = maquinaSel(), turno = fTurno.value;
