@@ -8,7 +8,7 @@
 create table if not exists public.perfis (
   id    uuid primary key references auth.users (id) on delete cascade,
   nome  text,
-  papel text not null default 'operador' check (papel in ('admin', 'operador'))
+  papel text not null default 'operador' check (papel in ('admin', 'operador', 'painel'))
 );
 
 -- todo usuário novo do Supabase Auth ganha um perfil de operador
@@ -151,6 +151,11 @@ create policy producao_apagar on public.producao_hora for delete to authenticate
 revoke execute on function public.criar_perfil() from anon, authenticated, public;
 revoke execute on function public.eh_admin() from anon, public;
 grant execute on function public.eh_admin() to authenticated;
+
+-- perfil painel (TV): vê Quadro e Produções por máquina; nas tabelas tem o mesmo acesso do operador
+alter table public.perfis drop constraint if exists perfis_papel_check;
+alter table public.perfis add constraint perfis_papel_check check (papel in ('admin', 'operador', 'painel'));
+-- update public.perfis set papel = 'painel' where id = (select id from auth.users where email = 'EMAIL-DA-TV');
 
 -- ---------- Depois de criar o seu usuário, rode esta linha trocando o e-mail ----------
 -- update public.perfis set papel = 'admin' where id = (select id from auth.users where email = 'SEU-EMAIL-AQUI');

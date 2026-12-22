@@ -117,6 +117,9 @@
   const mem = { maquinas: [], motivos: [], operadores: [], capacidades: {}, banco: {} };
   let perfil = { papel: 'admin', nome: '' }; // no modo local tudo fica liberado
   const ehAdmin = () => perfil.papel === 'admin';
+  // admin vê tudo; painel (tablet da TV) vê Quadro e Produções; operador só o Quadro
+  const ROTAS_PAPEL = { painel: ['quadro', 'producoes'], operador: ['quadro'] };
+  const podeVer = (rota) => ehAdmin() || (ROTAS_PAPEL[perfil.papel] || ['quadro']).includes(rota);
 
   const deMaquina = (r) => ({
     id: r.id, nome: r.nome, metaPadrao: Number(r.meta_padrao) || 0, turnos: r.turnos || [], inicio: r.inicio || {},
@@ -406,7 +409,7 @@
     if (!logado) return;
     const rota = (location.hash || '#quadro').slice(1);
     let atual = ROTAS.includes(rota) ? rota : 'quadro';
-    if (!ehAdmin() && atual !== 'quadro') atual = 'quadro'; // operador só vê o quadro
+    if (!podeVer(atual)) atual = 'quadro';
     $('#view-login').hidden = true;
     ROTAS.forEach((r) => { $('#view-' + r).hidden = r !== atual; });
     $$('.nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.route === atual));
@@ -1741,11 +1744,11 @@
   }
 
   function aplicarPapel() {
-    $$('.so-admin').forEach((el) => { el.hidden = !ehAdmin(); });
+    $$('.so-admin').forEach((el) => { el.hidden = !podeVer(el.dataset.route); });
     $('#nav').hidden = false;
     if (REMOTO) {
       $('#usuario').hidden = false;
-      $('#usuario-nome').textContent = `${perfil.nome || ''} · ${ehAdmin() ? 'admin' : 'operador'}`;
+      $('#usuario-nome').textContent = `${perfil.nome || ''} · ${ehAdmin() ? 'admin' : perfil.papel === 'painel' ? 'painel' : 'operador'}`;
     }
   }
 
