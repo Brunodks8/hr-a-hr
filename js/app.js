@@ -1795,7 +1795,7 @@
   });
   // entrada operacional: conta fixa da produção no Supabase (perfil painel).
   // O site pede só a senha; quem confere é o servidor do Supabase.
-  const EMAIL_PRODUCAO = CFG.emailProducao || 'producao@hora-a-hora.app';
+  const EMAIL_PRODUCAO = CFG.emailProducao || 'producao@viveo.com.br';
   $('#form-operacional').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#form-operacional button');

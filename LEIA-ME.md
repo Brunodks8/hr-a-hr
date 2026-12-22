@@ -96,6 +96,6 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 
 ## Entrada operacional (tablets e TV)
 
-- Na tela de login, a Entrada operacional pede só a senha da produção. Ela entra na conta fixa `producao@hora-a-hora.app` do Supabase, que tem o perfil painel (Quadro e Produções por máquina). A senha fica só no Supabase, nunca no código.
-- Para trocar a senha: Supabase > Authentication > Users > producao@hora-a-hora.app > Reset password / Update user.
+- Na tela de login, a Entrada operacional pede só a senha da produção. Ela entra na conta fixa `producao@viveo.com.br` do Supabase, que tem o perfil painel (Quadro e Produções por máquina). A senha fica só no Supabase, nunca no código.
+- Para trocar a senha: Supabase > Authentication > Users > producao@viveo.com.br > Reset password / Update user.
 - O acesso anônimo antigo é bloqueado no banco e, se algum tablet ainda estiver com ele, o site volta para o login sem perder o que foi digitado.
