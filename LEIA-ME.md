@@ -84,7 +84,7 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 
 - Um card por máquina, agrupado pela **linha** (aba Taxas e linhas). Sem linha cadastrada, vale a linha padrão definida em `MAPA_LINHAS` no `js/app.js` (Algodão, Hastes, Intermediário), que também define a ordem dos cards.
 - No card: produção e meta por turno do dia escolhido, eficiência (produção ÷ meta das horas já lançadas) e entrega na semana (segunda a domingo) com o avanço sobre a meta planejada da semana. Os impactos vão para outra tela de consulta (a fazer).
-- **Modo TV:** ao abrir pelo menu, a aba entra em tela cheia com 8 cards por página (4 × 2), uma linha por vez, passando sozinha a cada 30 s e voltando ao começo. Os números são buscados de novo a cada minuto. Controles pequenos no canto: voltar, pausar, avançar e ✕ para sair. No tablet também dá para deslizar o dedo.
+- **Modo TV:** ao abrir pelo menu, a aba entra em tela cheia com 8 cards por página (4 × 2), uma linha por vez, passando sozinha a cada 20 s e voltando ao começo. Os números são buscados de novo a cada minuto. Controles pequenos no canto: voltar, pausar, avançar e ✕ para sair. No tablet também dá para deslizar o dedo.
 
 ## Virada de turno
 

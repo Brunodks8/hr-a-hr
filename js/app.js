@@ -1621,8 +1621,8 @@
     }).join('') : `<div class="card vazio-taxa">${termo ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada.'}</div>`;
   }
 
-  /* ---------- Modo TV: 8 cards por página, passando sozinho a cada 30 s ---------- */
-  const TV_POR_PAGINA = 8, TV_SEGUNDOS = 30;
+  /* ---------- Modo TV: 8 cards por página, passando sozinho a cada 20 s ---------- */
+  const TV_POR_PAGINA = 8, TV_SEGUNDOS = 20;
   const tv = { ativo: false, pagina: 0, pausado: false, timer: null, relogio: null, atualizar: null };
 
   function paginasTV() {
