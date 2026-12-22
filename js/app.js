@@ -530,16 +530,10 @@
 
     const info = $('#info-meta');
     const cap = maq && turno ? capacidadeDe(maq, turno, fDia.value) : null;
-    const taxa = taxaDe(maq);
-    info.className = 'info-meta' + (cap === 0 ? ' alerta' : '');
-    if (!maq || !turno) info.textContent = '';
-    else if (cap === 0) info.textContent = 'Capacidade 0 na planilha: máquina sem programação neste turno.';
-    else if (taxa) {
-      const soma = Object.values(metasDoTurno(maq, turno, fDia.value)).reduce((a, b) => a + b, 0);
-      info.textContent = `Meta pela taxa: ${fmtTaxa(taxa)} por minuto (${fmt(Math.round(taxa * 60))} numa hora cheia).`
-        + (cap !== null ? ` Capacidade da planilha: ${fmt(Math.round(cap))}; soma do quadro: ${fmt(soma)}.` : '');
-    } else if (cap === null) info.textContent = 'Meta manual da máquina (sem taxa e sem capacidade importada para este dia).';
-    else info.textContent = `Meta pela capacidade da planilha: ${fmt(Math.round(cap))} no turno, dividida pelos minutos de cada horário.`;
+    // só avisa quando a máquina está sem programação no turno
+    const semProgramacao = !!(maq && turno && cap === 0);
+    info.className = 'info-meta' + (semProgramacao ? ' alerta' : '');
+    info.textContent = semProgramacao ? 'Capacidade 0 na planilha: máquina sem programação neste turno.' : '';
     if (!maq || !turno || !fDia.value) {
       corpo.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--texto-suave)">
         Escolha o dia, o turno e a máquina acima para abrir o quadro.</td></tr>`;
@@ -1442,7 +1436,6 @@
       } catch (e) { caixa.innerHTML = ''; toast('Sem conexão com o servidor: ' + e.message, true); return; }
     }
     desenharCards(dia, seg);
-    renderBanco();
   }
 
   function resumoMaquina(m, dia, seg) {
@@ -1509,33 +1502,6 @@
   pDia.addEventListener('change', () => renderProducoes());
   pFiltro.addEventListener('input', () => desenharCards(pDia.value, inicioSemana(pDia.value)));
   $('#btn-atualizar-prod').addEventListener('click', () => renderProducoes(true));
-
-  // tabela de conferência (dentro do "Registros enviados")
-  async function renderBanco() {
-    $('#btn-limpar-banco').hidden = REMOTO;
-    let fonte = Object.values(dados.banco);
-    if (REMOTO) {
-      $('#tabela-banco').innerHTML = '<tr><td colspan="10" class="carregando">Carregando…</td></tr>';
-      try { fonte = await nuvem.recentes(500); } catch (e) { return; }
-    }
-    const regs = fonte.sort((a, b) =>
-      b.dia.localeCompare(a.dia) || a.turno.localeCompare(b.turno) || a.maquinaNome.localeCompare(b.maquinaNome) ||
-      relativo(a.hora, INICIO_PADRAO[a.turno]) - relativo(b.hora, INICIO_PADRAO[b.turno]));
-    $('#qtd-registros').textContent = REMOTO ? `Últimos ${regs.length} registros alterados` : `${regs.length} ${regs.length === 1 ? 'registro' : 'registros'} no banco`;
-    $('#tabela-banco').innerHTML = regs.length ? regs.map((r) => `
-      <tr><td>${formatarDia(r.dia)}</td><td>${r.turno}</td><td>${esc(r.maquinaNome)}</td><td>${r.hora}</td>
-      <td>${r.meta > 0 ? fmt(r.meta) : '—'}</td><td><strong>${fmt(r.producao)}</strong></td>
-      <td>${esc((r.motivos || []).join(', ')) || '—'}</td><td>${esc(r.operador)}</td><td>${r.versao}</td>
-      <td>${new Date(r.atualizadoEm).toLocaleString('pt-BR')}</td></tr>`).join('')
-      : '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--texto-suave)">Nada enviado ainda.</td></tr>';
-  }
-  $('#btn-limpar-banco').addEventListener('click', (e) => {
-    const b = e.currentTarget;
-    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Clique de novo para apagar'; return; }
-    localStorage.removeItem(CHAVES.banco); localStorage.removeItem(CHAVES.rascunhos);
-    b.dataset.confirmar = ''; b.textContent = 'Apagar dados de teste';
-    renderProducoes(true); toast('Dados de teste apagados');
-  });
 
   /* ---------------- Login e início ---------------- */
   function mostrarLogin(aviso) {

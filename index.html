@@ -74,12 +74,6 @@
       <div class="card quadro">
         <div class="quadro-head">
           <h1 id="quadro-titulo">Selecione turno e máquina</h1>
-          <div class="legenda">
-            <span><i class="dot ok"></i>Meta atingida</span>
-            <span><i class="dot baixo"></i>Abaixo da meta</span>
-            <span><i class="dot enviado"></i>Enviado</span>
-            <span><i class="dot alterado"></i>Alterado, falta enviar</span>
-          </div>
         </div>
         <p id="info-meta" class="info-meta"></p>
 
@@ -120,7 +114,6 @@
       </div>
       <div class="card">
         <h2>Capacidade da semana (planilha)</h2>
-        <p class="ajuda">Excel ou CSV com as colunas <b>Data</b>, <b>Turno</b>, <b>Maquinas</b> e <b>Capacidade</b> (as demais são ignoradas). A capacidade do turno vira a meta do quadro, dividida pelos minutos de cada horário.</p>
         <div class="acoes" style="margin-top:0">
           <label class="arquivo">
             <input type="file" id="arquivo-capacidade" accept=".xlsx,.xls,.csv,.txt">
@@ -154,8 +147,6 @@
     <section id="view-taxas" class="view" hidden>
       <div class="card estreito-taxas">
         <h2>Taxas e linhas</h2>
-        <p class="ajuda">Produção por minuto de cada máquina. Quando a máquina tem taxa, a meta de cada hora do quadro é <b>taxa × minutos do horário</b> (ex.: 13,4 × 60 = 804 numa hora cheia). Turno com capacidade 0 na planilha continua sem meta. Deixe em branco para usar a capacidade da planilha. A lista vem das máquinas de "Ajuste metas e máquinas", e a taxa é salva ao sair do campo.</p>
-        <p class="ajuda">A <b>Linha</b> agrupa os cards de "Produções por máquina" (ex.: Algodão, Hastes, Intermediário).</p>
         <datalist id="lista-linhas"></datalist>
         <input type="search" id="filtro-taxa" class="busca" placeholder="Filtrar máquina (ex: qua)" autocomplete="off">
         <p id="qtd-taxas" class="msg"></p>
@@ -210,22 +201,6 @@
         <p id="p-semana" class="ajuda"></p>
       </div>
       <div id="cards-producao"></div>
-      <details class="card registros-brutos">
-        <summary>Registros enviados (conferência)</summary>
-        <p class="ajuda">Cada linha é única por dia + turno + máquina + hora. Reenviar atualiza a mesma linha e soma 1 na versão.</p>
-        <div class="acoes">
-          <button id="btn-limpar-banco" class="btn perigo">Apagar dados de teste</button>
-          <span id="qtd-registros" class="msg"></span>
-        </div>
-        <div class="rolagem">
-          <table class="tabela-simples">
-            <thead>
-              <tr><th>Dia</th><th>Turno</th><th>Máquina</th><th>Hora</th><th>Meta</th><th>Produção</th><th>Impacto</th><th>Operador</th><th>Versão</th><th>Atualizado em</th></tr>
-            </thead>
-            <tbody id="tabela-banco"></tbody>
-          </table>
-        </div>
-      </details>
     </section>
   </main>
 

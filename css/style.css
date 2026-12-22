@@ -387,8 +387,6 @@ tr.st-baixo td:first-child { border-left-color: var(--rosa-claro); }
 .imp-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-num { color: var(--rosa); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .imp-vazio, .imp-mais { margin: 0; font-size: 13px; color: var(--texto-suave); }
-.registros-brutos { margin-top: 22px; }
-.registros-brutos summary { cursor: pointer; font-weight: 700; color: var(--turquesa-escuro); }
 .tabela-taxas .in-linha { width: 150px; min-height: 40px; padding: 6px 10px; }
 @media (max-width: 900px) { .prod-filtros { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .prod-filtros { grid-template-columns: 1fr; } .grade-cards { grid-template-columns: 1fr; } }
