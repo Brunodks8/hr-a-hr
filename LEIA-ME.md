@@ -93,3 +93,9 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 - A cada 15 s o quadro confere o turno. Quando ele muda (ex.: 15:15), as horas digitadas e não enviadas vão para o banco no turno em que foram digitadas, com a matrícula que estava no campo (ou "automático"). Hora vazia continua vazia.
 - O quadro passa para o turno novo, mantém a máquina e limpa a matrícula. Se o quadro estava aberto num turno antigo de propósito, ele fica onde está.
 - Sem internet, o rascunho fica guardado no tablet e é enviado sozinho quando a conexão volta.
+
+## Entrada operacional (tablets e TV)
+
+- Na tela de login, a Entrada operacional pede só a senha da produção. Ela entra na conta fixa `producao@hora-a-hora.app` do Supabase, que tem o perfil painel (Quadro e Produções por máquina). A senha fica só no Supabase, nunca no código.
+- Para trocar a senha: Supabase > Authentication > Users > producao@hora-a-hora.app > Reset password / Update user.
+- O acesso anônimo antigo é bloqueado no banco e, se algum tablet ainda estiver com ele, o site volta para o login sem perder o que foi digitado.

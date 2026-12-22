@@ -542,3 +542,5 @@ body.modo-tv main { max-width: none; padding: 0; }
 .metas-turno .btn-add-hora { border-style: dashed; width: 100%; color: var(--escuro-80); }
 .metas-turno .meta-linha input { border-color: var(--linha); background: var(--fundo); }
 .metas-turno .meta-linha input:focus { background: var(--branco); }
+
+.form-operacional { display: flex; flex-direction: column; gap: 10px; }

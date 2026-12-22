@@ -1793,18 +1793,17 @@
     $('#login-senha').value = '';
     await entrar();
   });
-  // entrada operacional: login anônimo do Supabase, com perfil painel (Quadro + Produções)
-  $('#btn-operacional').addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
+  // entrada operacional: conta fixa da produção no Supabase (perfil painel).
+  // O site pede só a senha; quem confere é o servidor do Supabase.
+  const EMAIL_PRODUCAO = CFG.emailProducao || 'producao@hora-a-hora.app';
+  $('#form-operacional').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#form-operacional button');
     btn.disabled = true;
-    const { error } = await sb.auth.signInAnonymously();
+    const { error } = await sb.auth.signInWithPassword({ email: EMAIL_PRODUCAO, password: $('#senha-operacional').value });
     btn.disabled = false;
-    if (error) {
-      mostrarLogin(/disabled/i.test(error.message)
-        ? 'A entrada operacional ainda não está liberada no Supabase (Allow anonymous sign-ins).'
-        : 'Não consegui entrar: ' + error.message);
-      return;
-    }
+    $('#senha-operacional').value = '';
+    if (error) { mostrarLogin(/invalid/i.test(error.message) ? 'Senha da produção incorreta.' : 'Não consegui entrar: ' + error.message); return; }
     await entrar();
   });
   $('#btn-sair').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#quadro'; location.reload(); });
@@ -1813,8 +1812,17 @@
     window.addEventListener('hashchange', navegar);
     if (!REMOTO) { iniciarDados(); aplicarPapel(); navegar(); return; }
     if (!sb) { mostrarLogin('O leitor do Supabase não carregou (js/vendor/supabase.js).'); return; }
+    // sessão encerrada no servidor (ex.: acesso antigo cortado): volta para o login sem perder rascunhos
+    sb.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT' && logado) mostrarLogin('Sessão encerrada. Entre de novo.'); });
     const { data } = await sb.auth.getSession();
     if (!data.session) { mostrarLogin(); return; }
+    // a entrada sem senha (anônima) acabou: pede a senha da produção.
+    // O que foi digitado e não enviado continua guardado no tablet.
+    if (data.session.user && data.session.user.is_anonymous) {
+      await sb.auth.signOut();
+      mostrarLogin('A entrada operacional agora pede a senha da produção.');
+      return;
+    }
     await entrar();
   }
   iniciar();

@@ -41,8 +41,12 @@
           <button class="btn primario grande">Entrar</button>
         </form>
         <div class="login-ou"><span>ou</span></div>
-        <button type="button" id="btn-operacional" class="btn grande largo">Entrada operacional</button>
-        <p class="ajuda login-nota">Sem e-mail e senha. Abre só o Quadro e a tela da TV.</p>
+        <form id="form-operacional" class="form-operacional">
+          <label class="campo"><span>Entrada operacional</span>
+            <input type="password" id="senha-operacional" placeholder="Senha da produção" autocomplete="current-password" required></label>
+          <button class="btn grande largo">Entrar na produção</button>
+        </form>
+        <p class="ajuda login-nota">Só a senha, sem e-mail. Abre o Quadro e a tela da TV.</p>
         <p id="login-msg" class="msg" role="status"></p>
       </div>
     </section>
