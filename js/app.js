@@ -166,7 +166,7 @@
       const { data } = await sb.auth.getSession();
       const uid = data.session && data.session.user.id;
       const p = await ok(sb.from('perfis').select('papel,nome').eq('id', uid).maybeSingle());
-      perfil = { papel: (p && p.papel) || 'operador', nome: (p && p.nome) || data.session.user.email };
+      perfil = { papel: (p && p.papel) || 'pendente', nome: (p && p.nome) || data.session.user.email };
       const desde = hojeISO(new Date(Date.now() - 35 * 86400000));
       const [maqs, mots, caps] = await Promise.all([
         this.tudo('maquinas'), this.tudo('motivos'),
@@ -1798,6 +1798,11 @@
   async function entrar() {
     $('#login-msg').textContent = 'Carregando dados…'; $('#login-msg').className = 'msg';
     try { await nuvem.carregar(); } catch (e) { mostrarLogin('Não consegui carregar os dados: ' + e.message); return; }
+    if (!['admin', 'operador', 'painel'].includes(perfil.papel)) {
+      await sb.auth.signOut();
+      mostrarLogin('Esta conta ainda não tem acesso liberado. Fale com o administrador.');
+      return;
+    }
     logado = true; quadroIniciado = false; contextoAtual = '';
     aplicarPapel();
     navegar();

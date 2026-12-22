@@ -238,3 +238,37 @@ revoke execute on function public.producao_autor() from public, anon, authentica
 drop trigger if exists producao_autor on public.producao_hora;
 create trigger producao_autor before insert on public.producao_hora
   for each row execute function public.producao_autor();
+
+-- ---------- Acesso só para contas liberadas ----------
+-- Conta nova (cadastro ou login anônimo) entra como 'pendente' e não vê nada até um admin dar um papel.
+alter table public.perfis drop constraint if exists perfis_papel_check;
+alter table public.perfis add constraint perfis_papel_check check (papel in ('admin', 'operador', 'painel', 'pendente'));
+alter table public.perfis alter column papel set default 'pendente';
+
+create or replace function public.criar_perfil()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.perfis (id, nome, papel)
+  values (new.id, case when coalesce(new.is_anonymous, false) then 'Anônimo' else coalesce(new.raw_user_meta_data ->> 'nome', new.email) end, 'pendente')
+  on conflict (id) do nothing;
+  return new;
+end $$;
+revoke execute on function public.criar_perfil() from anon, authenticated, public;
+
+create or replace function public.tem_acesso()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) = false
+     and exists (select 1 from public.perfis where id = auth.uid() and papel in ('admin', 'operador', 'painel'));
+$$;
+revoke execute on function public.tem_acesso() from anon, public;
+grant execute on function public.tem_acesso() to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['maquinas', 'motivos', 'operadores', 'capacidades', 'producao_hora'] loop
+    execute format('drop policy if exists %1$s_so_liberados on public.%1$s', t);
+    execute format('create policy %1$s_so_liberados on public.%1$s as restrictive for all to authenticated using (public.tem_acesso()) with check (public.tem_acesso())', t);
+  end loop;
+end $$;
+-- conta da produção (tablets e TV): update public.perfis set papel = 'painel' where id = (select id from auth.users where email = 'producao@viveo.com.br');
