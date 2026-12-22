@@ -622,8 +622,11 @@
       if (foco.alvo === 'prod-sem-selecao' && tr) { const i = $('.inp-prod', tr); if (!i.readOnly) i.focus(); }
       if (foco.alvo === 'motivos' && tr) { const i = $('.motivos input', tr); if (i) i.focus(); }
       if (foco.alvo === 'proximo') {
-        const prox = $$('.inp-prod', corpo).find((i) => !i.readOnly && i.value === '');
-        if (prox && document.activeElement === document.body) prox.focus();
+        // Enter vai para a produção da hora de baixo (a próxima que ainda pode ser digitada)
+        const trs = $$('tr[data-hora]', corpo);
+        const idx = trs.findIndex((t) => t.dataset.hora === foco.hora);
+        const prox = trs.slice(idx + 1).map((t) => $('.inp-prod', t)).find((i) => i && !i.readOnly);
+        if (prox) { prox.focus(); prox.select(); } else if (document.activeElement) document.activeElement.blur();
       }
     }
   }
@@ -650,18 +653,24 @@
   function atualizarTotais() {
     const maq = maquinaSel(), turno = fTurno.value;
     if (!maq || !turno) { $('#tot-meta').textContent = '–'; $('#tot-prod').textContent = '–'; $('#tot-perc').textContent = '–'; $('#tot-perc').className = 'perc'; return; }
-    // eficiência = produção ÷ meta do turno inteiro (todas as horas), mesmo as não preenchidas
+    // meta até a hora "agora" (incluída) no turno em andamento; turno encerrado conta inteiro.
+    // Eficiência = produção ÷ essa meta, contando também as horas passadas que ficaram vazias.
+    const agora = horaAtual();
+    const horas = Object.keys(linhas);
+    const ate = agora ? horas.indexOf(agora) : horas.length - 1;
     let meta = 0, prod = 0, algum = false;
-    Object.entries(linhas).forEach(([hora, l]) => {
-      meta += metaDe(maq, turno, hora, fDia.value) || 0;
+    horas.forEach((hora, i) => {
+      if (i <= ate) meta += metaDe(maq, turno, hora, fDia.value) || 0;
+      const l = linhas[hora];
       if (l.prod !== '') { prod += Number(l.prod); algum = true; }
     });
     $('#tot-meta').textContent = fmt(meta);
+    $('#tot-meta-rot').textContent = agora ? `Meta até ${agora}` : 'Meta';
     $('#tot-prod').textContent = fmt(prod);
     const perc = $('#tot-perc');
     if (meta > 0 && algum) {
       const p = Math.round((prod / meta) * 100);
-      perc.textContent = `${p}% da meta do turno`;
+      perc.textContent = agora ? `${p}% da meta até agora` : `${p}% da meta do turno`;
       perc.className = 'perc ' + (p >= 100 ? 'ok' : 'baixo');
     } else { perc.textContent = 'Nenhuma hora preenchida'; perc.className = 'perc'; }
   }
@@ -876,6 +885,7 @@
       }
     }
     await enviarRascunhosEncerrados(agora);
+    if (!$('#view-quadro').hidden) atualizarTotais();
   }
   setInterval(() => { if (logado) verificarVirada(); }, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && logado) verificarVirada(); });
@@ -1547,6 +1557,11 @@
     if (tv.ativo) desenharTV();
   }
 
+  function turnoComecou(dia, turno) {
+    const ag = turnoAgora();
+    return dia < ag.dia || (dia === ag.dia && ag.turno && ORDEM_T[turno] <= ORDEM_T[ag.turno]);
+  }
+
   function resumoMaquina(m, dia, seg) {
     const regs = regsSemana.filter((r) => r.maquinaId === m.id);
     const metaReg = (r) => (r.meta === null || r.meta === undefined ? metaDe(m, r.turno, r.hora, r.dia) || 0 : Number(r.meta));
@@ -1559,7 +1574,8 @@
     const dias = Array.from({ length: 7 }, (_, i) => somarDias(seg, i));
     const semana = {
       prod: soma(regs, (r) => r.producao), meta: soma(regs, metaReg),
-      plan: dias.reduce((a, d) => a + (m.turnos || []).reduce((b, t) => b + metaPlanejada(m, t, d), 0), 0),
+      // meta da semana só até o turno em andamento (inteiro); turnos que ainda não começaram ficam fora
+      plan: dias.reduce((a, d) => a + (m.turnos || []).filter((t) => turnoComecou(d, t)).reduce((b, t) => b + metaPlanejada(m, t, d), 0), 0),
     };
     return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: turnos.reduce((a, x) => a + x.plan, 0) }, semana, temDados: regs.length > 0 };
   }
@@ -1577,14 +1593,14 @@
     }).join('');
     return `<article class="card-maq ${r.temDados ? '' : 'vazio'}">
       <header><h3>${esc(m.nome)}</h3><span class="ef grande ${classeEfic(pDiaEf)}" title="Eficiência do dia">${fmtPct(pDiaEf)}</span></header>
-      <table class="tab-turnos"><thead><tr><th></th><th>Produção</th><th>Meta</th><th>Efic.</th><th>Horas</th></tr></thead>
+      <table class="tab-turnos"><thead><tr><th></th><th>Prod.</th><th>Meta</th><th>Efic.</th><th>Horas</th></tr></thead>
         <tbody>${linhasTurno}</tbody>
         <tfoot><tr><td>Dia</td><td class="num">${fmt(r.dia.prod)}</td><td class="num suave">${fmt(r.dia.meta)}</td><td class="num"><span class="ef ${classeEfic(pDiaEf)}">${fmtPct(pDiaEf)}</span></td><td></td></tr></tfoot>
       </table>
       <div class="semana">
         <div class="semana-topo"><span>Entrega na semana</span><strong>${fmt(r.semana.prod)}</strong></div>
         <div class="barra" title="${avanco}% da meta planejada da semana"><i style="width:${avanco}%"></i></div>
-        <div class="semana-info"><span>${r.semana.plan > 0 ? `meta da semana ${fmt(r.semana.plan)}` : 'Sem meta planejada'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
+        <div class="semana-info"><span>${r.semana.plan > 0 ? `meta até agora ${fmt(r.semana.plan)}` : 'Sem meta até agora'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
       </div>
     </article>`;
   }

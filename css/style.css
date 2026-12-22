@@ -455,7 +455,7 @@ body.modo-tv main { max-width: none; padding: 0; }
 .tv-grade { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 1.2vh 1vw; }
 .tv-grade.entrando { animation: tv-entra .5s ease; }
 @keyframes tv-entra { from { opacity: 0; transform: translateX(3vw); } to { opacity: 1; transform: none; } }
-.tv-grade .card-maq { font-size: clamp(11px, 2.25vh, 34px); padding: 1.1vh 0.9vw; gap: 0.8vh; min-height: 0; overflow: hidden; justify-content: space-between; }
+.tv-grade .card-maq { font-size: clamp(9px, min(2.25vh, 1.12vw), 34px); padding: 1.1vh 0.9vw; gap: 0.8vh; min-height: 0; overflow: hidden; justify-content: space-between; }
 .tv-grade .card-maq h3 { font-size: 1.55em; }
 .tv-grade .ef { font-size: 0.95em; min-width: 3.4em; }
 .tv-grade .ef.grande { font-size: 1.2em; }
@@ -470,10 +470,16 @@ body.modo-tv main { max-width: none; padding: 0; }
 .tv-grade .semana-info { font-size: 0.85em; }
 .tv-progresso { height: 4px; background: var(--linha); margin: 0 -1.2vw; }
 .tv-progresso i { display: block; height: 100%; width: 0; background: var(--turquesa); }
-@media (max-width: 900px) {
-  .tv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; overflow-y: auto; }
-  .tv-resumo { display: none; }
+/* tablet em pé: 2 colunas × 4 linhas, ainda 8 cards sem rolagem */
+@media (max-aspect-ratio: 1/1) {
+  .tv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .tv-grade .card-maq { font-size: clamp(9px, min(1vh, 2vw), 26px); gap: 0.4vh; padding: 0.7vh 2vw; }
+  .tv-topo { flex-wrap: wrap; row-gap: 4px; }
 }
+.tv-grade .tab-turnos { table-layout: fixed; }
+.tv-grade .tab-turnos th:first-child, .tv-grade .tab-turnos td:first-child { width: 3em; }
+.tv-grade .tab-turnos th { letter-spacing: 0; }
+.tv-grade .tab-turnos td, .tv-grade .tab-turnos th { overflow: hidden; text-overflow: clip; white-space: nowrap; }
 
 .login-ou { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--texto-suave); font-size: 13px; }
 .login-ou::before, .login-ou::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
