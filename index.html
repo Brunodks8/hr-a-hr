@@ -73,8 +73,7 @@
           </label>
           <label class="campo">
             <span>Matrícula <b class="obrig">*</b></span>
-            <input type="text" id="f-operador" list="lista-operadores" placeholder="Matrícula" autocomplete="off">
-            <datalist id="lista-operadores"></datalist>
+            <input type="text" id="f-operador" placeholder="Matrícula" autocomplete="off">
           </label>
         </div>
         <div class="quadro-head">
@@ -144,6 +143,14 @@
         <div id="paginacao-maq" class="paginacao"></div>
       </div>
       <div class="card" id="painel-metas"></div>
+      <div class="card" id="card-backup">
+        <h2>Backup dos dados</h2>
+        <p class="ajuda">Baixa uma planilha com os lançamentos, o histórico de correções e os cadastros. Ela contém matrículas: guarde numa pasta da empresa com acesso restrito.</p>
+        <div class="acoes">
+          <button type="button" class="btn primario" id="btn-backup">Baixar backup</button>
+          <span id="msg-backup" class="msg" role="status"></span>
+        </div>
+      </div>
     </section>
 
     <!-- ============ TAXAS ============ -->

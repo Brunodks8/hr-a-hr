@@ -15,7 +15,6 @@
     motivos: 'hh_motivos',
     banco: 'hh_banco',
     rascunhos: 'hh_rascunhos',
-    operadores: 'hh_operadores',
     capacidades: 'hh_capacidades',
     matriculas: 'hh_matriculas',
   };
@@ -114,7 +113,7 @@
   const CFG = window.HH_CONFIG || {};
   const REMOTO = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
   const sb = REMOTO && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
-  const mem = { maquinas: [], motivos: [], operadores: [], capacidades: {}, banco: {} };
+  const mem = { maquinas: [], motivos: [], capacidades: {}, banco: {} };
   let perfil = { papel: 'admin', nome: '' }; // no modo local tudo fica liberado
   const ehAdmin = () => perfil.papel === 'admin';
   // admin vê tudo; painel (tablet da TV) vê Quadro e Produções; operador só o Quadro
@@ -169,27 +168,21 @@
       const p = await ok(sb.from('perfis').select('papel,nome').eq('id', uid).maybeSingle());
       perfil = { papel: (p && p.papel) || 'operador', nome: (p && p.nome) || data.session.user.email };
       const desde = hojeISO(new Date(Date.now() - 35 * 86400000));
-      const [maqs, mots, ops, caps] = await Promise.all([
-        this.tudo('maquinas'), this.tudo('motivos'), this.tudo('operadores'),
+      const [maqs, mots, caps] = await Promise.all([
+        this.tudo('maquinas'), this.tudo('motivos'),
         this.tudo('capacidades', (q) => q.gte('dia', desde)),
       ]);
       mem.maquinas = maqs.map(deMaquina);
       mem.motivos = mots.map(paraMotivo);
-      mem.operadores = ops.map((o) => o.nome).sort();
       mem.capacidades = {};
       caps.forEach((c) => { mem.capacidades[[c.dia, c.turno, c.maquina].join('|')] = Number(c.capacidade); });
     },
 
-    // grava só o que mudou entre a lista antiga e a nova (máquinas, motivos, operadores)
+    // grava só o que mudou entre a lista antiga e a nova (máquinas, motivos)
     sincronizar(tipo, nova) {
       const antiga = mem[tipo];
       mem[tipo] = clonar(nova);
       const tarefa = async () => {
-        if (tipo === 'operadores') {
-          const novos = nova.filter((n) => !antiga.includes(n));
-          if (novos.length) await ok(sb.from('operadores').upsert(novos.map((nome) => ({ nome })), { onConflict: 'nome', ignoreDuplicates: true }));
-          return;
-        }
         const conv = tipo === 'maquinas' ? paraMaquina : paraMotivo;
         const antes = new Map(antiga.map((x) => [x.id, JSON.stringify(conv(x))]));
         const mudou = nova.filter((x) => antes.get(x.id) !== JSON.stringify(conv(x))).map(conv);
@@ -263,8 +256,6 @@
     set rascunhos(v) { gravar(CHAVES.rascunhos, v); },
     get capacidades() { if (REMOTO) return mem.capacidades; if (!cacheCap) cacheCap = ler(CHAVES.capacidades, {}); return cacheCap; },
     set capacidades(v) { if (REMOTO) mem.capacidades = v; else { cacheCap = v; gravar(CHAVES.capacidades, v); } },
-    get operadores() { return REMOTO ? [...mem.operadores] : ler(CHAVES.operadores, []); },
-    set operadores(v) { if (REMOTO) nuvem.sincronizar('operadores', v); else gravar(CHAVES.operadores, v); },
   };
 
   /* ---------------- Utilidades ---------------- */
@@ -453,7 +444,6 @@
       quadroIniciado = true;
     }
     preencherMaquinas();
-    $('#lista-operadores').innerHTML = dados.operadores.map((o) => `<option value="${esc(o)}">`).join('');
     carregarContexto(true);
   }
 
@@ -791,8 +781,6 @@
         return;
       } finally { enviando = false; btn.disabled = false; btn.textContent = 'Enviar'; }
     } else r = upsert(registros);
-    const ops = dados.operadores;
-    if (!ops.includes(operador)) { ops.push(operador); ops.sort(); dados.operadores = ops; }
 
     const rasc = dados.rascunhos; delete rasc[ctxChave()]; dados.rascunhos = rasc;
     const mats = ler(CHAVES.matriculas, {}); delete mats[ctxChave()]; gravar(CHAVES.matriculas, mats);
@@ -1425,6 +1413,38 @@
     ws['!cols'] = [{ wch: 40 }, { wch: 8 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Motivos');
     XLSX.writeFile(wb, 'motivos-cadastrados.xlsx');
+  });
+
+  /* =======================================================================
+     BACKUP (só admin): baixa todas as tabelas numa planilha, uma aba por tabela,
+     com os nomes de coluna do banco para dar para restaurar
+     ======================================================================= */
+  const TABELAS_BACKUP = [
+    ['producao_hora', 'id'], ['producao_historico', 'id'], ['maquinas', 'id'],
+    ['motivos', 'id'], ['capacidades', 'dia,turno,maquina'], ['operadores', 'nome'],
+  ];
+  $('#btn-backup').addEventListener('click', async (e) => {
+    const btn = e.currentTarget, msg = $('#msg-backup');
+    if (!REMOTO || !ehAdmin()) return;
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Baixando os dados…';
+    try {
+      const wb = XLSX.utils.book_new();
+      const contagem = {};
+      for (const [tabela, ordem] of TABELAS_BACKUP) {
+        const linhas = await nuvem.tudo(tabela, (q) => ordem.split(',').reduce((x, c) => x.order(c), q));
+        // listas e objetos vão como JSON, para não perder nada na planilha
+        const planas = linhas.map((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v !== null && typeof v === 'object' ? JSON.stringify(v) : v])));
+        XLSX.utils.book_append_sheet(wb, planas.length ? XLSX.utils.json_to_sheet(planas) : XLSX.utils.aoa_to_sheet([['(sem registros)']]), tabela);
+        contagem[tabela] = linhas.length;
+      }
+      const agora = new Date(), hhmm = String(agora.getHours()).padStart(2, '0') + String(agora.getMinutes()).padStart(2, '0');
+      XLSX.writeFile(wb, `backup-hora-a-hora-${hojeISO(agora)}-${hhmm}.xlsx`);
+      msg.className = 'msg ok';
+      msg.textContent = `Backup baixado: ${fmt(contagem.producao_hora)} lançamentos, ${fmt(contagem.producao_historico)} correções e ${fmt(contagem.maquinas)} máquinas.`;
+    } catch (err) {
+      msg.className = 'msg erro'; msg.textContent = 'Não consegui baixar o backup: ' + err.message;
+    }
+    btn.disabled = false;
   });
 
   // copia para o servidor os cadastros que ficaram no navegador durante os testes

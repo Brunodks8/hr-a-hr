@@ -165,3 +165,76 @@ alter table public.perfis add constraint perfis_papel_check check (papel in ('ad
 
 -- ---------- Depois de criar o seu usuário, rode esta linha trocando o e-mail ----------
 -- update public.perfis set papel = 'admin' where id = (select id from auth.users where email = 'SEU-EMAIL-AQUI');
+
+-- ---------- Histórico das correções ----------
+-- Guarda o valor antigo e o novo sempre que um lançamento é corrigido ou apagado.
+-- Ninguém grava aqui pela API: só o gatilho. Só o admin lê.
+-- Contém matrícula: o prazo de guarda tem que ser o mesmo dos lançamentos.
+create table if not exists public.producao_historico (
+  id            bigint generated always as identity primary key,
+  registro_id   bigint not null,
+  acao          text not null check (acao in ('corrigido', 'apagado')),
+  dia           date not null,
+  turno         text not null,
+  maquina_id    text not null,
+  maquina_nome  text not null,
+  hora          text not null,
+  meta_antes      integer,
+  meta_depois     integer,
+  producao_antes  integer,
+  producao_depois integer,
+  motivos_antes   text[],
+  motivos_depois  text[],
+  operador_antes  text,
+  operador_depois text,
+  alterado_em   timestamptz not null default now(),
+  alterado_por  uuid
+);
+create index if not exists producao_historico_registro on public.producao_historico (registro_id, alterado_em);
+
+alter table public.producao_historico enable row level security;
+revoke all on public.producao_historico from anon, authenticated;
+grant select on public.producao_historico to authenticated;
+drop policy if exists historico_ler on public.producao_historico;
+create policy historico_ler on public.producao_historico for select to authenticated using (public.eh_admin());
+
+create or replace function public.producao_guardar_historico()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    insert into public.producao_historico (registro_id, acao, dia, turno, maquina_id, maquina_nome, hora,
+      meta_antes, producao_antes, motivos_antes, operador_antes, alterado_por)
+    values (old.id, 'apagado', old.dia, old.turno, old.maquina_id, old.maquina_nome, old.hora,
+      old.meta, old.producao, old.motivos, old.operador, auth.uid());
+  elsif (old.dia, old.turno, old.maquina_id, old.hora, old.meta, old.producao, old.motivos, old.operador)
+     is distinct from (new.dia, new.turno, new.maquina_id, new.hora, new.meta, new.producao, new.motivos, new.operador) then
+    insert into public.producao_historico (registro_id, acao, dia, turno, maquina_id, maquina_nome, hora,
+      meta_antes, meta_depois, producao_antes, producao_depois, motivos_antes, motivos_depois,
+      operador_antes, operador_depois, alterado_por)
+    values (old.id, 'corrigido', old.dia, old.turno, old.maquina_id, old.maquina_nome, old.hora,
+      old.meta, new.meta, old.producao, new.producao, old.motivos, new.motivos,
+      old.operador, new.operador, auth.uid());
+  end if;
+  return null;
+end $$;
+revoke execute on function public.producao_guardar_historico() from public, anon, authenticated;
+
+drop trigger if exists producao_guardar_historico on public.producao_hora;
+create trigger producao_guardar_historico after update or delete on public.producao_hora
+  for each row execute function public.producao_guardar_historico();
+
+-- na inclusão, versão, data e autor são sempre do servidor (o navegador não escolhe)
+create or replace function public.producao_autor()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.versao := 1;
+  new.criado_em := now();
+  new.atualizado_em := now();
+  new.atualizado_por := auth.uid();
+  return new;
+end $$;
+revoke execute on function public.producao_autor() from public, anon, authenticated;
+
+drop trigger if exists producao_autor on public.producao_hora;
+create trigger producao_autor before insert on public.producao_hora
+  for each row execute function public.producao_autor();

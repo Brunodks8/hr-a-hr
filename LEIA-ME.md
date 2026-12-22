@@ -18,7 +18,7 @@ Feito para tablet (paisagem e retrato, toque), e também funciona no computador 
 - `index.html`: as telas (Quadro, Ajuste metas e máquinas, Taxas e linhas, Inserir motivos, Produções por máquina)
 - `css/style.css`: visual com a paleta Viveo (turquesa #6EE1DC, turquesa escuro #0F4B55; rosa claro, rosa e creme só em destaques)
 - `js/app.js`: regras do quadro, cadastros, importação de motivos e o envio sem duplicar
-- `js/vendor/xlsx.full.min.js`: leitor de Excel (SheetJS 0.18.5, licença Apache 2.0), fica junto para funcionar sem internet
+- `js/vendor/xlsx.full.min.js`: leitor de Excel (SheetJS 0.20.3, licença Apache 2.0), fica junto para funcionar sem internet
 
 ## Horários
 Ficam em "Ajuste metas e máquinas", por máquina e por turno, cada um com a sua meta.
@@ -99,3 +99,9 @@ O envio vira um `MERGE` (SQL Server) ou `INSERT ... ON CONFLICT (dia, turno, maq
 - Na tela de login, a Entrada operacional pede só a senha da produção. Ela entra na conta fixa `producao@viveo.com.br` do Supabase, que tem o perfil painel (Quadro e Produções por máquina). A senha fica só no Supabase, nunca no código.
 - Para trocar a senha: Supabase > Authentication > Users > producao@viveo.com.br > Reset password / Update user.
 - O acesso anônimo antigo é bloqueado no banco e, se algum tablet ainda estiver com ele, o site volta para o login sem perder o que foi digitado.
+
+## Histórico e backup
+
+- Toda correção ou exclusão de lançamento guarda o valor antigo e o novo em `producao_historico`, por gatilho no banco. Só o admin lê, e ninguém grava ali pelo site.
+- Em Ajuste metas e máquinas > **Baixar backup**, o admin baixa uma planilha com uma aba por tabela. Não é automático e ainda não há botão de restaurar.
+- A matrícula não aparece mais como sugestão no Quadro, e a lista de matrículas não é mais carregada nem alimentada.
