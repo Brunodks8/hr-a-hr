@@ -390,3 +390,42 @@ tr.st-baixo td:first-child { border-left-color: var(--rosa-claro); }
 .tabela-taxas .in-linha { width: 150px; min-height: 40px; padding: 6px 10px; }
 @media (max-width: 900px) { .prod-filtros { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .prod-filtros { grid-template-columns: 1fr; } .grade-cards { grid-template-columns: 1fr; } }
+
+/* ---------- Quadro compacto: cabe na tela sem rolagem ----------
+   A altura de cada linha se ajusta à altura da janela (10 linhas no turno A). */
+.quadro-rodape { justify-content: space-between; }
+.totais { display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; }
+.tot-rot { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--texto-suave); }
+.tot-item { display: inline-flex; align-items: baseline; gap: 6px; }
+.tot-item small { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--texto-suave); }
+.tot-item b { font-size: 18px; color: var(--turquesa-escuro); font-variant-numeric: tabular-nums; }
+.quadro-rodape .msg { flex: 1; text-align: right; }
+@media (min-width: 641px) {
+  #view-quadro { --alt: clamp(26px, calc((100vh - 302px) / 10 - 10px), 50px); }
+  main:has(#view-quadro:not([hidden])) { padding-top: 8px; padding-bottom: 2px; }
+  #view-quadro .card { margin-bottom: 10px; }
+  #view-quadro .filtros { padding: 10px 16px; gap: 12px; }
+  #view-quadro .filtros .campo { gap: 3px; }
+  #view-quadro .filtros .campo > span { font-size: 11px; }
+  #view-quadro .filtros input, #view-quadro .filtros select { min-height: 36px; padding: 5px 10px; }
+  #view-quadro .quadro { padding: 10px 18px 0; }
+  .quadro-head { margin-bottom: 0; }
+  .quadro-head h1 { font-size: 18px; }
+  .info-meta { margin: 4px 0 0; }
+  .tabela-hh { border-spacing: 0 3px; }
+  .tabela-hh thead th { padding: 2px 10px; font-size: 11px; }
+  .tabela-hh tbody td { padding: 2px 8px; }
+  .tabela-hh .hora { font-size: 18px; }
+  .tabela-hh .meta { font-size: 16px; }
+  .tabela-hh .inp-prod { min-height: var(--alt); height: var(--alt); padding: 2px 8px; font-size: 18px; }
+  .tabela-hh .motivos { min-height: var(--alt); padding: 1px 6px; }
+  .tabela-hh .motivos input { min-height: calc(var(--alt) - 6px); padding: 2px 4px; }
+  .tabela-hh .chip { padding: 2px 6px 2px 10px; }
+  .tabela-hh .btn.mini { min-height: calc(var(--alt) - 4px); padding: 3px 12px; }
+  .tabela-hh .selo { padding: 2px 6px; }
+  .quadro-rodape { margin: 6px -18px 0; padding: 8px 18px; }
+  .quadro-rodape .btn.grande { padding: 8px 36px; min-height: 40px; }
+}
+@media (max-width: 640px) {
+  .quadro-rodape .msg { text-align: left; flex-basis: 100%; }
+}

@@ -65,8 +65,8 @@
           <select id="f-maquina"></select>
         </label>
         <label class="campo">
-          <span>Operador <b class="obrig">*</b></span>
-          <input type="text" id="f-operador" list="lista-operadores" placeholder="Nome do operador" autocomplete="off">
+          <span>Matrícula <b class="obrig">*</b></span>
+          <input type="text" id="f-operador" list="lista-operadores" placeholder="Matrícula" autocomplete="off">
           <datalist id="lista-operadores"></datalist>
         </label>
       </div>
@@ -88,17 +88,15 @@
             </tr>
           </thead>
           <tbody id="tabela-corpo"></tbody>
-          <tfoot>
-            <tr>
-              <th>Total</th>
-              <td id="tot-meta">–</td>
-              <td id="tot-prod">–</td>
-              <td colspan="2"><span id="tot-perc" class="perc">–</span></td>
-            </tr>
-          </tfoot>
         </table>
 
         <div class="quadro-rodape">
+          <div class="totais">
+            <span class="tot-rot">Total</span>
+            <span class="tot-item"><small>Meta</small><b id="tot-meta">–</b></span>
+            <span class="tot-item"><small>Produção</small><b id="tot-prod">–</b></span>
+            <span id="tot-perc" class="perc">–</span>
+          </div>
           <p id="msg-envio" class="msg" role="status"></p>
           <button id="btn-enviar" class="btn primario grande">Enviar</button>
         </div>

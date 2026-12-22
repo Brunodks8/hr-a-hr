@@ -625,18 +625,18 @@
   function atualizarTotais() {
     const maq = maquinaSel(), turno = fTurno.value;
     if (!maq || !turno) { $('#tot-meta').textContent = '–'; $('#tot-prod').textContent = '–'; $('#tot-perc').textContent = '–'; $('#tot-perc').className = 'perc'; return; }
-    let meta = 0, prod = 0, metaPreenchida = 0;
+    // eficiência = produção ÷ meta do turno inteiro (todas as horas), mesmo as não preenchidas
+    let meta = 0, prod = 0, algum = false;
     Object.entries(linhas).forEach(([hora, l]) => {
-      const m = metaDe(maq, turno, hora, fDia.value) || 0;
-      meta += m;
-      if (l.prod !== '') { prod += Number(l.prod); metaPreenchida += m; }
+      meta += metaDe(maq, turno, hora, fDia.value) || 0;
+      if (l.prod !== '') { prod += Number(l.prod); algum = true; }
     });
     $('#tot-meta').textContent = fmt(meta);
     $('#tot-prod').textContent = fmt(prod);
     const perc = $('#tot-perc');
-    if (metaPreenchida > 0) {
-      const p = Math.round((prod / metaPreenchida) * 100);
-      perc.textContent = `${p}% da meta das horas preenchidas`;
+    if (meta > 0 && algum) {
+      const p = Math.round((prod / meta) * 100);
+      perc.textContent = `${p}% da meta do turno`;
       perc.className = 'perc ' + (p >= 100 ? 'ok' : 'baixo');
     } else { perc.textContent = 'Nenhuma hora preenchida'; perc.className = 'perc'; }
   }
@@ -712,7 +712,7 @@
     $$('.filtros .campo').forEach((c) => c.classList.remove('erro'));
 
     const faltando = [];
-    [[fDia, 'Dia'], [fTurno, 'Turno'], [fMaquina, 'Máquina'], [fOperador, 'Operador']].forEach(([el, nome]) => {
+    [[fDia, 'Dia'], [fTurno, 'Turno'], [fMaquina, 'Máquina'], [fOperador, 'Matrícula']].forEach(([el, nome]) => {
       if (!el.value.trim()) { faltando.push(nome); el.closest('.campo').classList.add('erro'); }
     });
     if (faltando.length) {
@@ -1426,7 +1426,7 @@
   async function renderProducoes(forcar) {
     if (!pDia.value) { const t = turnoAgora(); pDia.value = t.dia; }
     const dia = pDia.value, seg = inicioSemana(dia), dom = somarDias(seg, 6);
-    $('#p-semana').textContent = `Semana de ${formatarDia(seg)} a ${formatarDia(dom)} (segunda a domingo). Eficiência = produção ÷ meta das horas já lançadas.`;
+    $('#p-semana').textContent = `Semana de ${formatarDia(seg)} a ${formatarDia(dom)} (segunda a domingo). Eficiência = produção ÷ meta total do turno, do dia ou da semana.`;
     if (forcar || semanaCarregada !== seg) {
       const caixa = $('#cards-producao');
       caixa.innerHTML = '<div class="card carregando">Carregando…</div>';
@@ -1452,17 +1452,18 @@
       prod: soma(regs, (r) => r.producao), meta: soma(regs, metaReg),
       plan: dias.reduce((a, d) => a + (m.turnos || []).reduce((b, t) => b + metaPlanejada(m, t, d), 0), 0),
     };
-    return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: soma(doDia, metaReg) }, semana, temDados: regs.length > 0 };
+    return { turnos, dia: { prod: soma(doDia, (r) => r.producao), meta: turnos.reduce((a, x) => a + x.plan, 0) }, semana, temDados: regs.length > 0 };
   }
 
   function htmlCard(m, r) {
-    const pDiaEf = pct(r.dia.prod, r.dia.meta);
-    const pSem = pct(r.semana.prod, r.semana.meta);
+    const lancouDia = r.turnos.some((x) => x.horas > 0);
+    const pDiaEf = lancouDia ? pct(r.dia.prod, r.dia.meta) : null;
+    const pSem = r.temDados ? pct(r.semana.prod, r.semana.plan) : null;
     const avanco = r.semana.plan > 0 ? Math.min(100, Math.round((r.semana.prod / r.semana.plan) * 100)) : 0;
     const linhasTurno = r.turnos.map((x) => {
-      const p = pct(x.prod, x.meta);
+      const p = x.horas ? pct(x.prod, x.plan) : null;
       return `<tr><td><span class="t-tag">${x.t}</span></td><td class="num">${x.horas ? fmt(x.prod) : '—'}</td>
-        <td class="num suave">${x.horas ? fmt(x.meta) : '—'}</td><td class="num"><span class="ef ${classeEfic(p)}">${fmtPct(p)}</span></td>
+        <td class="num suave">${x.plan > 0 ? fmt(x.plan) : '—'}</td><td class="num"><span class="ef ${classeEfic(p)}">${fmtPct(p)}</span></td>
         <td class="num suave">${x.horas}/${x.total}</td></tr>`;
     }).join('');
     return `<article class="card-maq ${r.temDados ? '' : 'vazio'}">
@@ -1474,7 +1475,7 @@
       <div class="semana">
         <div class="semana-topo"><span>Entrega na semana</span><strong>${fmt(r.semana.prod)}</strong></div>
         <div class="barra" title="${avanco}% da meta planejada da semana"><i style="width:${avanco}%"></i></div>
-        <div class="semana-info"><span>${r.semana.plan > 0 ? `${avanco}% de ${fmt(r.semana.plan)} planejados` : 'Sem meta planejada'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
+        <div class="semana-info"><span>${r.semana.plan > 0 ? `meta da semana ${fmt(r.semana.plan)}` : 'Sem meta planejada'}</span><span class="ef ${classeEfic(pSem)}">${fmtPct(pSem)}</span></div>
       </div>
     </article>`;
   }
