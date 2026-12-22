@@ -493,3 +493,52 @@ body.modo-tv main { max-width: none; padding: 0; }
   .tabela-taxas .in-taxa { width: 90px; }
   .tabela-taxas th { white-space: normal; }
 }
+
+/* ---------- Ajuste metas e máquinas (visual limpo) ---------- */
+.maq-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.maq-topo h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.contador { font-size: 12px; font-weight: 700; background: var(--turquesa-10); color: var(--turquesa-escuro); padding: 2px 9px; border-radius: 999px; }
+.nova-maquina { background: var(--fundo); padding: 10px; border-radius: 8px; margin-bottom: 12px; }
+.maq-filtros { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-bottom: 12px; }
+.maq-filtros input[type="search"] { width: 100%; }
+.maq-dia { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--linha); border-radius: 8px; padding: 0 0 0 12px; background: var(--branco); }
+.maq-dia span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--texto-suave); }
+.maq-dia input { border: none; box-shadow: none !important; min-height: 40px; }
+.maq-dia:focus-within { border-color: var(--turquesa); }
+#lista-maquinas { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+#lista-maquinas li { flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; transition: border-color .15s, background .15s; }
+#lista-maquinas li:hover { border-color: var(--turquesa); }
+#lista-maquinas li .nome { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; color: var(--turquesa-escuro); }
+#lista-maquinas li .nome small { font-size: 11px; font-weight: 600; color: var(--texto-suave); background: var(--fundo); padding: 1px 6px; border-radius: 4px; text-decoration: none; }
+#lista-maquinas li .nome small.taxa { margin-left: auto; }
+#lista-maquinas li .info { font-size: 12.5px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+#lista-maquinas li .info b { color: var(--turquesa-escuro); font-weight: 700; margin-right: 2px; }
+#lista-maquinas li .info i { font-style: normal; margin: 0 6px; color: var(--linha); }
+#lista-maquinas li.selecionada { border-color: var(--turquesa-escuro); background: var(--turquesa-10); box-shadow: inset 3px 0 0 var(--turquesa-escuro); }
+.paginacao { justify-content: center; }
+.pag { min-width: 38px; min-height: 38px; }
+.painel-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--linha); }
+.painel-rotulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--texto-suave); }
+.painel-cab h2 { margin: 2px 0 0; font-size: 24px; }
+.painel-selos { display: flex; gap: 6px; flex-wrap: wrap; }
+.selo-info { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--fundo); color: var(--turquesa-escuro); border: 1px solid var(--linha); }
+.selo-info.ok { background: var(--turquesa-25); border-color: transparent; }
+.selo-info.sem { color: var(--texto-suave); }
+.metas-turno { border-radius: 10px; padding: 14px; background: var(--branco); }
+.metas-turno h3 { font-size: 16px; margin-bottom: 12px; }
+.metas-turno h3 .selos { display: flex; gap: 6px; }
+.painel-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linha); }
+.painel-acoes .espaco { flex: 1; }
+@media (max-width: 1100px) { #lista-maquinas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  #lista-maquinas { grid-template-columns: minmax(0, 1fr); }
+  .maq-filtros { grid-template-columns: 1fr; }
+}
+#lista-maquinas li .nome { flex-basis: auto; width: 100%; }
+#lista-maquinas li .info { flex: none; }
+#lista-maquinas li.inativo .nome { text-decoration: none; opacity: .6; }
+.metas-turno .btn-x { border-color: transparent; background: transparent; color: var(--texto-suave); }
+.metas-turno .btn-x:hover { color: var(--rosa); background: #FCEEF1; border-color: transparent; }
+.metas-turno .btn-add-hora { border-style: dashed; width: 100%; color: var(--escuro-80); }
+.metas-turno .meta-linha input { border-color: var(--linha); background: var(--fundo); }
+.metas-turno .meta-linha input:focus { background: var(--branco); }

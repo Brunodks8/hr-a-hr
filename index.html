@@ -112,7 +112,7 @@
         <p class="ajuda">Este navegador ainda tem máquinas, taxas e motivos do período de testes. Você pode copiar para o servidor o que ainda não existe lá. A capacidade da semana precisa ser importada de novo pela planilha.</p>
         <button class="btn primario" id="btn-importar-local">Copiar para o servidor</button>
       </div>
-      <div class="card">
+      <div class="card" id="card-capacidade" hidden>
         <h2>Capacidade da semana (planilha)</h2>
         <div class="acoes" style="margin-top:0">
           <label class="arquivo">
@@ -123,24 +123,24 @@
         </div>
         <div id="resultado-capacidade" class="resultado-importacao" hidden></div>
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Máquinas</h2>
-          <form id="form-maquina" class="form-linha">
-            <input type="text" id="nova-maquina" placeholder="Nome da máquina (ex: Haste Maq 6)" required>
-            <input type="number" id="nova-meta" placeholder="Meta/hora" min="0" required>
-            <button class="btn primario">Cadastrar</button>
-          </form>
-          <input type="search" id="filtro-maquina" class="busca" placeholder="Filtrar máquina (ex: bol)" autocomplete="off">
-          <p id="qtd-maquinas" class="msg"></p>
-          <ul id="lista-maquinas" class="lista"></ul>
-          <div id="paginacao-maq" class="paginacao"></div>
+      <div class="card maq-lista">
+        <div class="maq-topo">
+          <h2>Máquinas <span id="qtd-maquinas" class="contador"></span></h2>
+          <button type="button" id="btn-nova-maquina" class="btn mini">+ Nova máquina</button>
         </div>
-        <div class="card" id="painel-metas">
-          <h2>Metas por hora</h2>
-          <p class="ajuda">Escolha uma máquina na lista ao lado.</p>
+        <form id="form-maquina" class="form-linha nova-maquina" hidden>
+          <input type="text" id="nova-maquina" placeholder="Nome da máquina (ex: HAS17)" required>
+          <input type="number" id="nova-meta" placeholder="Meta/hora" min="0" required>
+          <button class="btn primario">Cadastrar</button>
+        </form>
+        <div class="maq-filtros">
+          <input type="search" id="filtro-maquina" placeholder="Filtrar máquina (ex: bol)" autocomplete="off" aria-label="Filtrar máquina">
+          <label class="maq-dia"><span>Dia</span><input type="date" id="filtro-dia-maq" aria-label="Dia das metas"></label>
         </div>
+        <ul id="lista-maquinas" class="lista"></ul>
+        <div id="paginacao-maq" class="paginacao"></div>
       </div>
+      <div class="card" id="painel-metas"></div>
     </section>
 
     <!-- ============ TAXAS ============ -->

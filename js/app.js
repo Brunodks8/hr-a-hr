@@ -905,7 +905,7 @@
   let filtroMaq = '', paginaMaq = 1, diaMetas = hojeISO();
 
   function resumoCapDia(m) {
-    if (taxaDe(m)) return ['A', 'B', 'C'].map((t) => `${t} ${fmt(metaPlanejada(m, t, diaMetas))}`).join(' · ') + ` · taxa ${fmtTaxa(m.taxa)}/min`;
+    if (taxaDe(m)) return ['A', 'B', 'C'].filter((t) => (m.turnos || []).includes(t)).map((t) => `<b>${t}</b> ${fmt(metaPlanejada(m, t, diaMetas))}`).join('<i>·</i>');
     const caps = ['A', 'B', 'C'].map((t) => [t, capacidadeDe(m, t, diaMetas)]).filter(([, c]) => c !== null);
     if (!caps.length) return `Sem planilha em ${formatarDia(diaMetas).slice(0, 5)}` + (Number(m.metaPadrao) > 0 ? ` · manual ${fmt(m.metaPadrao)}/h` : '');
     return `${formatarDia(diaMetas).slice(0, 5)}: ` + caps.map(([t, c]) => `${t} ${c > 0 ? fmt(Math.round(c)) : '0'}`).join(' · ');
@@ -923,10 +923,11 @@
     if (!todas.some((m) => m.id === maquinaEditando)) maquinaEditando = todas.length ? todas[0].id : null;
     const visiveis = lista.slice((paginaMaq - 1) * POR_PAGINA, paginaMaq * POR_PAGINA);
 
-    $('#qtd-maquinas').textContent = termo ? `${lista.length} de ${todas.length} máquinas` : `${todas.length} máquinas`;
+    $('#qtd-maquinas').textContent = termo ? `${lista.length} de ${todas.length}` : `${todas.length}`;
+    $('#filtro-dia-maq').value = diaMetas;
     $('#lista-maquinas').innerHTML = visiveis.length ? visiveis.map((m) => `
       <li class="${m.id === maquinaEditando ? 'selecionada' : ''} ${m.ativa ? '' : 'inativo'}" data-id="${m.id}">
-        <span class="nome">${esc(m.nome)}${m.ativa ? '' : ' <small>(inativa)</small>'}</span>
+        <span class="nome">${esc(m.nome)}${m.ativa ? '' : ' <small>inativa</small>'}${taxaDe(m) ? `<small class="taxa">${fmtTaxa(m.taxa)}/min</small>` : ''}</span>
         <span class="info">${resumoCapDia(m)}</span>
       </li>`).join('') : `<li>${todas.length ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada.'}</li>`;
     $$('#lista-maquinas li[data-id]').forEach((li) => li.addEventListener('click', () => {
@@ -951,6 +952,16 @@
   }
 
   $('#filtro-maquina').addEventListener('input', (e) => { filtroMaq = e.target.value; paginaMaq = 1; renderMaquinas(); });
+  $('#filtro-dia-maq').addEventListener('change', (e) => {
+    if (!e.target.value) return;
+    const painel = $('#painel-metas');
+    coletarPainel(painel); diaMetas = e.target.value; renderMaquinas();
+  });
+  $('#btn-nova-maquina').addEventListener('click', () => {
+    const f = $('#form-maquina');
+    f.hidden = !f.hidden;
+    if (!f.hidden) $('#nova-maquina').focus();
+  });
   $('#paginacao-maq').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-p]');
     if (b && !b.disabled) { paginaMaq = Number(b.dataset.p); renderMaquinas(); }
@@ -973,11 +984,7 @@
   }
 
   function coletarPainel(painel) {
-    if (!edicaoMaq || !$('#m-nome', painel)) return;
-    edicaoMaq.nome = $('#m-nome', painel).value;
-    edicaoMaq.metaPadrao = $('#m-padrao', painel).value;
-    edicaoMaq.ativa = $('#m-ativa', painel).value === '1';
-    edicaoMaq.turnos = $$('.turnos-check input:checked', painel).map((c) => c.value);
+    if (!edicaoMaq || !$('.metas-turno', painel)) return;
     $$('.metas-turno', painel).forEach((bloco) => {
       edicaoMaq.inicio[bloco.dataset.turno] = $('.in-inicio', bloco).value;
       edicaoMaq.horarios[bloco.dataset.turno] = $$('.meta-linha', bloco).map((l) => ({
@@ -1004,21 +1011,17 @@
     if (!edicaoMaq || edicaoMaq.id !== maq.id) abrirEdicao(maq);
     const e = edicaoMaq;
     painel.innerHTML = `
-      <h2>Metas e horários · ${esc(maq.nome)}</h2>
-      <p class="ajuda">Cada horário vira uma linha do quadro e cobre o período desde o horário anterior. A primeira linha começa no <b>início na máquina</b>, quando o turno anterior sai (ex.: turno B com início 15:14, linha 16:00 = de 15:14 às 16:00). A coluna <b>Quadro</b> mostra a meta que o quadro vai usar no dia escolhido: minutos do horário × taxa da máquina (aba Taxas e linhas). Sem taxa, vale a capacidade importada. A coluna <b>Manual</b> só vale para máquina sem taxa e sem planilha; nela, 0 marca intervalo e o horário fica sem meta em qualquer caso.</p>
-      <div class="config-maquina">
-        <label class="campo campo-nome"><span>Nome</span><input type="text" id="m-nome" value="${esc(e.nome)}"></label>
-        <label class="campo"><span>Meta/hora padrão</span><input type="number" inputmode="numeric" id="m-padrao" min="0" value="${esc(e.metaPadrao)}" style="width:130px"></label>
-        <div class="campo"><span>Escala (turnos que roda)</span>
-          <div class="turnos-check">${['A', 'B', 'C'].map((t) =>
-            `<label><input type="checkbox" value="${t}" ${e.turnos.includes(t) ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+      <div class="painel-cab">
+        <div>
+          <span class="painel-rotulo">Editando</span>
+          <h2>${esc(maq.nome)}</h2>
         </div>
-        <label class="campo"><span>Conferir meta do dia</span>
-          <input type="date" id="m-dia" value="${diaMetas}">
-        </label>
-        <label class="campo"><span>Situação</span>
-          <select id="m-ativa"><option value="1" ${e.ativa ? 'selected' : ''}>Ativa</option><option value="0" ${e.ativa ? '' : 'selected'}>Inativa</option></select>
-        </label>
+        <div class="painel-selos">
+          <span class="selo-info">${esc(linhaDe(maq))}</span>
+          ${taxaDe(maq) ? `<span class="selo-info">Taxa ${fmtTaxa(maq.taxa)}/min</span>` : '<span class="selo-info sem">Sem taxa</span>'}
+          <span class="selo-info ${maq.ativa ? 'ok' : 'sem'}">${maq.ativa ? 'Ativa' : 'Inativa'}</span>
+          <span class="selo-info">Metas de ${formatarDia(diaMetas)}</span>
+        </div>
       </div>
       <div class="metas-grid">
         ${['A', 'B', 'C'].map((t) => {
@@ -1026,12 +1029,12 @@
           // meta que a planilha dá para cada horário, já com os horários e intervalos em edição
           const dist = metasPainel(maq, e, t);
           const selo = taxaDe(maq)
-            ? `<span class="selo-cap" data-soma>Capacidade ${fmt(somaMetas(dist))}</span> <span class="selo-cap">Taxa ${fmtTaxa(maq.taxa)}/min</span>`
+            ? `<span class="selo-cap" data-soma>Capacidade ${fmt(somaMetas(dist))}</span>`
             : (cap === null ? '<span class="selo-cap sem">Sem planilha</span>'
             : cap > 0 ? `<span class="selo-cap">Capacidade ${fmt(Math.round(cap))}</span>` : '<span class="selo-cap zero">Capacidade 0</span>');
           return `
           <div class="metas-turno ${e.turnos.includes(t) ? '' : 'desligado'}" data-turno="${t}">
-            <h3>Turno ${t} ${selo}</h3>
+            <h3><span>Turno ${t}</span> <span class="selos">${e.turnos.includes(t) ? selo : '<span class="selo-cap sem">Fora da escala</span>'}</span></h3>
             <label class="entrada-turno" title="Quando o turno pega a máquina (o anterior sai). A meta da primeira linha conta a partir daqui."><span>Início na máquina</span>
               <input type="time" class="in-inicio" value="${esc(e.inicio[t])}" aria-label="Início na máquina do turno ${t}"></label>
             <div class="meta-cab"><span title="Fim do período: a linha cobre do horário anterior até ela">Hora (até)</span><span title="Meta que o quadro vai usar no dia escolhido (taxa, planilha ou manual)">Quadro</span><span>Manual</span><span></span></div>
@@ -1046,18 +1049,15 @@
           </div>`;
         }).join('')}
       </div>
-      <div class="acoes">
-        <button class="btn primario" id="m-salvar">Salvar máquina</button>
-        <button class="btn" id="m-limpar">Usar meta padrão em todas as horas</button>
-        <button class="btn" id="m-restaurar">Restaurar horários padrão</button>
-        <button class="btn perigo" id="m-excluir">Excluir máquina</button>
+      <div class="painel-acoes">
+        <button class="btn primario" id="m-salvar">Salvar alterações</button>
         <span class="msg" id="m-msg"></span>
+        <span class="espaco"></span>
+        <button class="btn mini" id="m-limpar" title="Limpa a coluna Manual de todas as horas">Limpar manuais</button>
+        <button class="btn mini" id="m-restaurar">Horários padrão</button>
+        <button class="btn mini perigo" id="m-excluir">Excluir</button>
       </div>`;
 
-    $('#m-dia', painel).addEventListener('change', (ev) => {
-      if (!ev.target.value) return;
-      coletarPainel(painel); diaMetas = ev.target.value; renderMaquinas();
-    });
     // atualiza só a coluna Planilha, sem redesenhar (não tira o foco do campo tocado)
     $$('.in-meta, .in-hora, .in-inicio', painel).forEach((i) => i.addEventListener('change', () => {
       coletarPainel(painel);
@@ -1070,10 +1070,6 @@
         $$('.meta-linha', bloco).forEach((linha, idx) => { $('.meta-plan', linha).textContent = dist[ls[idx].hora] ? fmt(dist[ls[idx].hora]) : '—'; });
       });
     }));
-    $$('.turnos-check input', painel).forEach((c) => c.addEventListener('change', () => {
-      $(`.metas-turno[data-turno="${c.value}"]`, painel).classList.toggle('desligado', !c.checked);
-    }));
-    $('#m-padrao', painel).addEventListener('input', (ev) => { $$('.in-meta', painel).forEach((i) => { i.placeholder = Number(ev.target.value) > 0 ? ev.target.value : ''; }); });
     $('#m-limpar', painel).addEventListener('click', () => { $$('.in-meta', painel).forEach((i) => { i.value = ''; }); });
     $('#m-restaurar', painel).addEventListener('click', () => {
       coletarPainel(painel);
@@ -1106,7 +1102,7 @@
       const msg = $('#m-msg', painel);
       const erro = (t) => { msg.textContent = t; msg.className = 'msg erro'; };
       const nome = e.nome.trim();
-      if (!nome || e.metaPadrao === '') return erro('Nome e meta padrão são obrigatórios.');
+      if (!nome) return erro('A máquina está sem nome.');
       const horarios = {}, metas = {};
       for (const t of ['A', 'B', 'C']) {
         const linhasT = e.horarios[t].filter((l) => l.hora);
@@ -1120,7 +1116,7 @@
       }
       const lista = dados.maquinas;
       const m = lista.find((x) => x.id === maq.id);
-      Object.assign(m, { nome, metaPadrao: Number(e.metaPadrao), ativa: e.ativa, turnos: e.turnos, inicio: { ...e.inicio }, horarios, metas });
+      Object.assign(m, { nome, metaPadrao: Number(e.metaPadrao) || 0, ativa: e.ativa, turnos: e.turnos, inicio: { ...e.inicio }, horarios, metas });
       dados.maquinas = lista;
       edicaoMaq = null;
       renderMaquinas();
