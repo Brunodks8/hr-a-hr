@@ -254,12 +254,13 @@ tr.st-baixo td:first-child { border-left-color: var(--rosa-claro); }
 .carregando { text-align: center; padding: 30px !important; color: var(--texto-suave); }
 
 /* ---------- Taxas ---------- */
-.estreito-taxas { max-width: 900px; }
+.estreito-taxas { max-width: 1100px; }
 .tabela-taxas td { vertical-align: middle; }
 .tabela-taxas .taxa-maq { font-weight: 700; }
 .tabela-taxas .taxa-maq small { font-weight: 400; color: var(--texto-suave); }
 .tabela-taxas .in-taxa { width: 140px; min-height: 40px; padding: 6px 10px; font-weight: 700; text-align: right; }
 .tabela-taxas .taxa-hora { font-weight: 700; color: var(--turquesa-escuro); font-variant-numeric: tabular-nums; }
+.tabela-taxas .taxa-cap { font-variant-numeric: tabular-nums; }
 .vazio-taxa { text-align: center; padding: 24px; color: var(--texto-suave); }
 
 /* ---------- Origem da meta ---------- */
@@ -485,3 +486,10 @@ body.modo-tv main { max-width: none; padding: 0; }
 .login-ou::before, .login-ou::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
 .btn.largo { width: 100%; }
 .login-nota { margin: 8px 0 0; text-align: center; }
+
+/* Taxas no tablet: cabe até o turno C sem rolar de lado */
+@media (max-width: 900px) {
+  .tabela-taxas .in-linha { width: 125px; }
+  .tabela-taxas .in-taxa { width: 90px; }
+  .tabela-taxas th { white-space: normal; }
+}

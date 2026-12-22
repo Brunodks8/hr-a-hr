@@ -25,7 +25,7 @@ Ficam em "Ajuste metas e máquinas", por máquina e por turno, cada um com a sua
 Cada turno tem o início na máquina, que é quando o turno anterior sai (A 06:20, B 15:14, C 23:30) e as linhas do quadro (A 07:00…15:14, B 16:00…23:30, C 00:00…06:00, 06:20).
 Cada linha cobre o período desde a linha anterior; a primeira começa no início na máquina (A: 07:00 = 06:20 às 07:00; B: 16:00 = 15:14 às 16:00; C: 00:00 = 23:30 às 00:00).
 
-## Capacidade da semana (meta do quadro)
+## Capacidade da semana (só para máquina sem taxa)
 Em "Ajuste metas e máquinas" > Importar planilha da semana. Usa as colunas Data, Turno, Maquinas e Capacidade
 (Dia, Semana, Codsemana&dia&turno&maq e Meta são ignoradas). Aceita número com vírgula (6137,2).
 - A capacidade é do turno inteiro e é dividida entre os horários pelos minutos de cada um
@@ -38,7 +38,9 @@ Em "Ajuste metas e máquinas" > Importar planilha da semana. Usa as colunas Data
 ## Taxas
 Aba "Taxas": lista as máquinas cadastradas e recebe a taxa (peças por minuto) de cada uma, digitada à mão.
 Quando a máquina tem taxa, a meta de cada linha do quadro = taxa × minutos da linha (13,4 × 60 = 804 numa hora cheia).
-Prioridade da meta: capacidade 0 na planilha (sem meta) > taxa > capacidade da planilha dividida pelos minutos > meta manual.
+A soma das linhas é a capacidade do turno (13,4 × 534 min ≈ 7.156 no turno A). Vale nos 3 turnos e em todos os dias,
+mesmo onde a planilha traz capacidade 0: com taxa, a planilha não é usada.
+Prioridade da meta: taxa > capacidade da planilha dividida pelos minutos (0 = sem meta) > meta manual.
 Pausas ainda não são descontadas: dá para marcar a linha inteira com meta manual 0 (intervalo).
 
 ## Motivos por planilha

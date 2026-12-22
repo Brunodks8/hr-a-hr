@@ -339,19 +339,23 @@
   }
 
   /* Meta de cada linha do turno, nesta ordem de prioridade:
-     1. capacidade 0 na planilha: máquina sem programação, sem meta
-     2. taxa da máquina (aba Taxas): taxa × minutos da linha
-     3. capacidade da planilha: dividida pelos minutos das linhas
-     4. meta manual da máquina */
+     1. taxa da máquina (aba Taxas): taxa × minutos da linha, nos 3 turnos e em todos
+        os dias; a capacidade importada não entra na conta
+     2. sem taxa, capacidade importada: dividida pelos minutos das linhas (0 = sem meta)
+     3. meta manual da máquina */
   function metasDoTurno(maquina, turno, dia) {
     const horas = horariosDe(maquina, turno);
-    const cap = capacidadeDe(maquina, turno, dia);
     const taxa = taxaDe(maquina);
-    if (cap === 0) return Object.fromEntries(horas.map((h) => [h, 0]));
     if (taxa) { const dur = duracoes(maquina, turno); return Object.fromEntries(horas.map((h, i) => [h, Math.round(taxa * dur[i])])); }
+    const cap = capacidadeDe(maquina, turno, dia);
+    if (cap === 0) return Object.fromEntries(horas.map((h) => [h, 0]));
     if (cap !== null) return distribuirCapacidade(maquina, turno, cap);
     return Object.fromEntries(horas.map((h) => [h, metaManual(maquina, turno, h)]));
   }
+
+  // capacidade do turno = soma das metas das linhas
+  const somaMetas = (metas) => Object.values(metas).reduce((a, b) => a + (Number(b) || 0), 0);
+  const metaPlanejada = (m, turno, dia) => somaMetas(metasDoTurno(m, turno, dia));
 
   const cacheMetas = new Map();
   function metaDe(maquina, turno, hora, dia) {
@@ -536,7 +540,7 @@
     const info = $('#info-meta');
     const cap = maq && turno ? capacidadeDe(maq, turno, fDia.value) : null;
     // só avisa quando a máquina está sem programação no turno
-    const semProgramacao = !!(maq && turno && cap === 0);
+    const semProgramacao = !!(maq && turno && !taxaDe(maq) && cap === 0);
     info.className = 'info-meta' + (semProgramacao ? ' alerta' : '');
     info.textContent = semProgramacao ? 'Capacidade 0 na planilha: máquina sem programação neste turno.' : '';
     if (!maq || !turno || !fDia.value) {
@@ -901,10 +905,10 @@
   let filtroMaq = '', paginaMaq = 1, diaMetas = hojeISO();
 
   function resumoCapDia(m) {
+    if (taxaDe(m)) return ['A', 'B', 'C'].map((t) => `${t} ${fmt(metaPlanejada(m, t, diaMetas))}`).join(' · ') + ` · taxa ${fmtTaxa(m.taxa)}/min`;
     const caps = ['A', 'B', 'C'].map((t) => [t, capacidadeDe(m, t, diaMetas)]).filter(([, c]) => c !== null);
     if (!caps.length) return `Sem planilha em ${formatarDia(diaMetas).slice(0, 5)}` + (Number(m.metaPadrao) > 0 ? ` · manual ${fmt(m.metaPadrao)}/h` : '');
-    return `${formatarDia(diaMetas).slice(0, 5)}: ` + caps.map(([t, c]) => `${t} ${c > 0 ? fmt(Math.round(c)) : '0'}`).join(' · ')
-      + (taxaDe(m) ? ` · taxa ${fmtTaxa(m.taxa)}/min` : '');
+    return `${formatarDia(diaMetas).slice(0, 5)}: ` + caps.map(([t, c]) => `${t} ${c > 0 ? fmt(Math.round(c)) : '0'}`).join(' · ');
   }
 
   function renderMaquinas() {
@@ -1001,7 +1005,7 @@
     const e = edicaoMaq;
     painel.innerHTML = `
       <h2>Metas e horários · ${esc(maq.nome)}</h2>
-      <p class="ajuda">Cada horário vira uma linha do quadro e cobre o período desde o horário anterior. A primeira linha começa no <b>início na máquina</b>, quando o turno anterior sai (ex.: turno B com início 15:14, linha 16:00 = de 15:14 às 16:00). A coluna <b>Quadro</b> mostra a meta que o quadro vai usar no dia escolhido: pela taxa da máquina (aba Taxas) quando ela existe, senão pela capacidade importada. A coluna <b>Manual</b> só vale para dias sem planilha; nela, 0 marca intervalo (o horário fica fora da divisão da capacidade).</p>
+      <p class="ajuda">Cada horário vira uma linha do quadro e cobre o período desde o horário anterior. A primeira linha começa no <b>início na máquina</b>, quando o turno anterior sai (ex.: turno B com início 15:14, linha 16:00 = de 15:14 às 16:00). A coluna <b>Quadro</b> mostra a meta que o quadro vai usar no dia escolhido: minutos do horário × taxa da máquina (aba Taxas e linhas). Sem taxa, vale a capacidade importada. A coluna <b>Manual</b> só vale para máquina sem taxa e sem planilha; nela, 0 marca intervalo e o horário fica sem meta em qualquer caso.</p>
       <div class="config-maquina">
         <label class="campo campo-nome"><span>Nome</span><input type="text" id="m-nome" value="${esc(e.nome)}"></label>
         <label class="campo"><span>Meta/hora padrão</span><input type="number" inputmode="numeric" id="m-padrao" min="0" value="${esc(e.metaPadrao)}" style="width:130px"></label>
@@ -1021,9 +1025,10 @@
           const cap = capacidadeDe(maq, t, diaMetas);
           // meta que a planilha dá para cada horário, já com os horários e intervalos em edição
           const dist = metasPainel(maq, e, t);
-          const selo = (cap === null ? '<span class="selo-cap sem">Sem planilha</span>'
-            : cap > 0 ? `<span class="selo-cap">Capacidade ${fmt(Math.round(cap))}</span>` : '<span class="selo-cap zero">Capacidade 0</span>')
-            + (taxaDe(maq) ? ` <span class="selo-cap">Taxa ${fmtTaxa(maq.taxa)}/min</span>` : '');
+          const selo = taxaDe(maq)
+            ? `<span class="selo-cap" data-soma>Capacidade ${fmt(somaMetas(dist))}</span> <span class="selo-cap">Taxa ${fmtTaxa(maq.taxa)}/min</span>`
+            : (cap === null ? '<span class="selo-cap sem">Sem planilha</span>'
+            : cap > 0 ? `<span class="selo-cap">Capacidade ${fmt(Math.round(cap))}</span>` : '<span class="selo-cap zero">Capacidade 0</span>');
           return `
           <div class="metas-turno ${e.turnos.includes(t) ? '' : 'desligado'}" data-turno="${t}">
             <h3>Turno ${t} ${selo}</h3>
@@ -1060,6 +1065,8 @@
         const t = bloco.dataset.turno;
         const ls = e.horarios[t];
         const dist = metasPainel(maq, e, t);
+        const soma = $('[data-soma]', bloco);
+        if (soma) soma.textContent = `Capacidade ${fmt(somaMetas(dist))}`;
         $$('.meta-linha', bloco).forEach((linha, idx) => { $('.meta-plan', linha).textContent = dist[ls[idx].hora] ? fmt(dist[ls[idx].hora]) : '—'; });
       });
     }));
@@ -1456,6 +1463,9 @@
     return Number.isFinite(n) && n >= 0 ? n : NaN;
   };
 
+  // capacidade de cada turno pela taxa: soma de minutos × taxa das linhas
+  const capsPelaTaxa = (m) => ['A', 'B', 'C'].map((t) => (taxaDe(m) ? fmt(metaPlanejada(m, t, null)) : '—'));
+
   function renderTaxas() {
     const todas = dados.maquinas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
     const termo = semAcento(filtroTaxa.trim()).replace(/\s+/g, '');
@@ -1470,7 +1480,8 @@
         <td><input type="text" class="in-linha" list="lista-linhas" value="${esc(m.linha || '')}" placeholder="${esc(linhaSugerida(m) || 'ex: Hastes')}" aria-label="Linha da ${esc(m.nome)}"></td>
         <td><input type="text" inputmode="decimal" class="in-taxa" value="${taxaDe(m) ? fmtTaxa(m.taxa) : ''}" placeholder="ex: 13,4" aria-label="Taxa da ${esc(m.nome)}"></td>
         <td class="taxa-hora">${taxaDe(m) ? fmt(Math.round(m.taxa * 60)) : '—'}</td>
-      </tr>`).join('') : `<tr><td colspan="4" class="vazio-taxa">${todas.length ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada. Cadastre em "Ajuste metas e máquinas".'}</td></tr>`;
+        ${capsPelaTaxa(m).map((c) => `<td class="taxa-cap">${c}</td>`).join('')}
+      </tr>`).join('') : `<tr><td colspan="7" class="vazio-taxa">${todas.length ? 'Nenhuma máquina com esse nome.' : 'Nenhuma máquina cadastrada. Cadastre em "Ajuste metas e máquinas".'}</td></tr>`;
   }
 
   $('#filtro-taxa').addEventListener('input', (e) => { filtroTaxa = e.target.value; renderTaxas(); });
@@ -1497,6 +1508,7 @@
     if (v === null || v === 0) delete m.taxa; else m.taxa = v;
     dados.maquinas = lista;
     $('.taxa-hora', tr).textContent = taxaDe(m) ? fmt(Math.round(m.taxa * 60)) : '—';
+    capsPelaTaxa(m).forEach((c, i) => { $$('.taxa-cap', tr)[i].textContent = c; });
     inp.value = taxaDe(m) ? fmtTaxa(m.taxa) : '';
     const comTaxa = lista.filter((x) => taxaDe(x)).length;
     $('#qtd-taxas').textContent = $('#qtd-taxas').textContent.replace(/\d+ com taxa/, `${comTaxa} com taxa`);
@@ -1535,7 +1547,6 @@
   const pct = (real, meta) => (meta > 0 ? Math.round((real / meta) * 100) : null);
   const classeEfic = (p) => (p === null ? 'sem' : p >= 95 ? 'boa' : p >= 80 ? 'media' : 'baixa');
   const fmtPct = (p) => (p === null ? '—' : p + '%');
-  const metaPlanejada = (m, turno, dia) => Object.values(metasDoTurno(m, turno, dia)).reduce((a, b) => a + (Number(b) || 0), 0);
 
   const pDia = $('#p-dia'), pFiltro = $('#p-filtro');
   let regsSemana = [], semanaCarregada = '';
